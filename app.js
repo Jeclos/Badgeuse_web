@@ -1,4 +1,4 @@
-// Badgeuse Web App with Guided Setup Wizard & Email/Token Login
+// Badgeuse Web App with Guided Setup Wizard & Dynamic Token Generator
 
 let auth = {
     email: localStorage.getItem('badgeuse_email') || '',
@@ -12,6 +12,7 @@ let weeklyChartInstance = null;
 
 document.addEventListener('DOMContentLoaded', () => {
     checkAuthState();
+    updateGeneratedScript();
 });
 
 function checkAuthState() {
@@ -26,13 +27,66 @@ function checkAuthState() {
     } else {
         loginView.classList.remove('hidden');
         dashboard.classList.add('hidden');
+        if (auth.email) document.getElementById('login-email').value = auth.email;
+        if (auth.token) {
+            document.getElementById('login-token').value = auth.token;
+            document.getElementById('gen-token').value = auth.token;
+            document.getElementById('gen-token-confirm').value = auth.token;
+        }
+        if (auth.url) document.getElementById('login-url').value = auth.url;
+        updateGeneratedScript();
     }
 }
 
+function updateGeneratedScript() {
+    const t1 = document.getElementById('gen-token').value;
+    const t2 = document.getElementById('gen-token-confirm').value;
+    const warning = document.getElementById('token-match-warning');
+    const loginToken = document.getElementById('login-token');
+
+    let activeToken = 'VOTRE_MOT_DE_PASSE';
+
+    if (t1 || t2) {
+        if (t1 !== t2) {
+            warning.classList.remove('hidden');
+        } else {
+            warning.classList.add('hidden');
+            activeToken = t1;
+            loginToken.value = t1;
+        }
+    }
+
+    const scriptCode = `const TOKEN = '${activeToken}';
+
+function doGet(e) {
+  const p = e.parameter || {};
+  if (p.token !== TOKEN) return ContentService.createTextOutput(JSON.stringify({ error: 'token' }));
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Presences') || SpreadsheetApp.getActiveSpreadsheet().insertSheet('Presences');
+  if (p.action === 'read') {
+    const rows = sh.getDataRange().getValues().slice(1).map(r => ({ time: new Date(r[0]).toISOString(), event: r[1], place: r[2] }));
+    return ContentService.createTextOutput(JSON.stringify(rows)).setMimeType(ContentService.MimeType.JSON);
+  }
+  sh.appendRow([new Date(), p.event || 'entree', p.place || 'Bureau']);
+  return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+}
+function doPost(e) { return doGet(e); }`;
+
+    document.getElementById('script-code-box').innerText = scriptCode;
+}
+
 function copyScriptCode() {
+    const t1 = document.getElementById('gen-token').value;
+    const t2 = document.getElementById('gen-token-confirm').value;
+
+    if (!t1 || t1 !== t2) {
+        alert('Veuillez d\'abord saisir et confirmer votre mot de passe secret (TOKEN) à l\'étape 2.');
+        document.getElementById('gen-token').focus();
+        return;
+    }
+
     const codeText = document.getElementById('script-code-box').innerText;
     navigator.clipboard.writeText(codeText).then(() => {
-        alert('Code du script copié dans le presse-papier ! Vous pouvez le coller dans Apps Script.');
+        alert('Code du script copié avec votre mot de passe personnel ! Vous pouvez le coller dans Apps Script.');
     }).catch(err => {
         alert('Erreur lors de la copie : ' + err);
     });
@@ -66,12 +120,6 @@ function handleLogout() {
         localStorage.removeItem('badgeuse_token');
         localStorage.removeItem('badgeuse_url');
         auth = { email: '', token: '', url: '' };
-
-        // Pre-fill fields if available
-        document.getElementById('login-email').value = auth.email;
-        document.getElementById('login-token').value = auth.token;
-        document.getElementById('login-url').value = auth.url;
-
         checkAuthState();
     }
 }
@@ -378,7 +426,7 @@ function updateWeeklyChart() {
 
 // Helpers
 function formatTime(isoString) {
-    if (!isoString) return '-';
+    if (-!isoString) return '-';
     const d = new Date(isoString);
     return d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 }

@@ -38,9 +38,27 @@
                         </a>
                     </div>
 
+                    <!-- Step 2: Dynamic Password Generator for Script -->
+                    <div class="bg-indigo-50 border border-indigo-100 p-4 rounded-xl space-y-3">
+                        <h3 class="font-bold text-indigo-900 flex items-center gap-2"><span class="w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs">2</span> Définir votre mot de passe secret (TOKEN)</h3>
+                        <p class="text-xs text-indigo-700">Choisissez un mot de passe sécurisé. Il sera automatiquement intégré dans le code du script ci-dessous.</p>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-indigo-900 mb-1">Mot de passe secret</label>
+                                <input type="password" id="gen-token" placeholder="Ex: MonSuperMotDePasse" oninput="updateGeneratedScript()" class="w-full px-3 py-2 text-sm border border-indigo-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none bg-white">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-indigo-900 mb-1">Confirmer le mot de passe</label>
+                                <input type="password" id="gen-token-confirm" placeholder="Confirmer le mot de passe" oninput="updateGeneratedScript()" class="w-full px-3 py-2 text-sm border border-indigo-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none bg-white">
+                            </div>
+                        </div>
+                        <p id="token-match-warning" class="text-xs text-rose-600 font-medium hidden">Les mots de passe ne correspondent pas.</p>
+                    </div>
+
                     <div class="bg-indigo-50 border border-indigo-100 p-4 rounded-xl space-y-2">
-                        <h3 class="font-bold text-indigo-900 flex items-center gap-2"><span class="w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs">2</span> Ajouter le script de liaison</h3>
-                        <p class="text-xs text-indigo-700">Dans votre Google Sheet, allez dans <strong>Extensions > Apps Script</strong>, effacez tout et collez le code ci-dessous :</p>
+                        <h3 class="font-bold text-indigo-900 flex items-center gap-2"><span class="w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs">3</span> Copier et coller le script</h3>
+                        <p class="text-xs text-indigo-700">Dans votre Google Sheet, allez dans <strong>Extensions > Apps Script</strong>, effacez tout et collez ce code (votre mot de passe y est déjà intégré) :</p>
 
                         <div class="relative">
                             <pre id="script-code-box" class="bg-slate-900 text-emerald-400 p-3 rounded-lg text-[11px] overflow-x-auto font-mono max-h-36">const TOKEN = 'VOTRE_MOT_DE_PASSE';
@@ -69,17 +87,12 @@ function doPost(e) { return doGet(e); }</pre>
                     </div>
 
                     <div class="bg-indigo-50 border border-indigo-100 p-4 rounded-xl space-y-2">
-                        <h3 class="font-bold text-indigo-900 flex items-center gap-2"><span class="w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs">3</span> Enregistrer et Déployer (Étape par étape)</h3>
+                        <h3 class="font-bold text-indigo-900 flex items-center gap-2"><span class="w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs">4</span> Enregistrer et Déployer</h3>
                         <ol class="list-decimal list-inside text-xs text-indigo-700 space-y-1">
-                            <li>Enregistrez le script (icône disquette <i class="fa-solid fa-floppy-disk"></i> ou <code>Ctrl + S</code>).</li>
+                            <li>Enregistrez le script dans Apps Script (icône disquette <i class="fa-solid fa-floppy-disk"></i> ou <code>Ctrl + S</code>).</li>
                             <li>Cliquez sur le bouton bleu <strong>« Déployer »</strong> en haut à droite &gt; <strong>Nouveau déploiement</strong>.</li>
-                            <li>Dans le menu déroulant <em>Sélectionnez le type</em>, cliquez sur <strong>« Application Web »</strong>.</li>
-                            <li>Remplissez les options :
-                                <ul class="list-disc list-inside pl-4 mt-0.5 space-y-0.5 text-indigo-800">
-                                    <li><strong>Exécuter en tant que :</strong> Moi (votre e-mail)</li>
-                                    <li><strong>Qui a accès :</strong> Tout le monde (*Anyone*)</li>
-                                </ul>
-                            </li>
+                            <li>Sélectionnez le type : <strong>« Application Web »</strong>.</li>
+                            <li>Exécuter en tant que : <strong>Moi</strong> &bull; Qui a accès : <strong>Tout le monde</strong> (*Anyone*).</li>
                             <li>Cliquez sur <strong>Déployer</strong>, autorisez l'accès Google, et copiez l'URL en <code>/exec</code>.</li>
                         </ol>
                     </div>
@@ -87,7 +100,7 @@ function doPost(e) { return doGet(e); }</pre>
 
                 <!-- Credentials Form -->
                 <form id="login-form" onsubmit="handleLogin(event)" class="border-t border-slate-200 pt-5 space-y-4">
-                    <h3 class="font-bold text-slate-800 text-sm">Entrez vos identifiants de connexion</h3>
+                    <h3 class="font-bold text-slate-800 text-sm">Connexion à l'application web</h3>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
@@ -96,7 +109,7 @@ function doPost(e) { return doGet(e); }</pre>
                         </div>
                         <div>
                             <label class="block text-xs font-semibold text-slate-700 mb-1">Mot de passe secret (TOKEN)</label>
-                            <input type="password" id="login-token" required placeholder="Le mot de passe du script" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                            <input type="password" id="login-token" required placeholder="Le même mot de passe choisi" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none">
                         </div>
                     </div>
 
@@ -105,7 +118,7 @@ function doPost(e) { return doGet(e); }</pre>
                         <input type="url" id="login-url" required placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none">
                     </div>
 
-                    <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-xl shadow-md transition text-sm flex items-center justify-center gap-2">
+                    <button type="submit" id="login-submit-btn" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-xl shadow-md transition text-sm flex items-center justify-center gap-2">
                         <i class="fa-solid fa-check"></i> Enregistrer & Accéder à l'application
                     </button>
                 </form>
