@@ -1,58 +1,127 @@
-// Badgeuse 1-Clic Local PWA App Logic
+// Badgeuse Web App with Email & Token Login
 
-let events = JSON.parse(localStorage.getItem('badgeuse_events')) || [];
-let weeklyTarget = parseInt(localStorage.getItem('badgeuse_target')) || 35;
+let auth = {
+    email: localStorage.getItem('badgeuse_email') || '',
+    token: localStorage.getItem('badgeuse_token') || '',
+    url: localStorage.getItem('badgeuse_url') || ''
+};
+
+let rawEvents = [];
 let processedSessions = [];
 let weeklyChartInstance = null;
 
 document.addEventListener('DOMContentLoaded', () => {
-    document.getElementById('weekly-target-hours').value = weeklyTarget;
-    document.getElementById('weekly-target-hours').addEventListener('change', (e) => {
-        weeklyTarget = parseInt(e.target.value) || 35;
-        localStorage.setItem('badgeuse_target', weeklyTarget);
-        updateUI();
-    });
-
-    processEvents();
-    updateUI();
+    checkAuthState();
 });
 
-function recordEvent(type) {
+function checkAuthState() {
+    const loginView = document.getElementById('login-view');
+    const dashboard = document.getElementById('app-dashboard');
+
+    if (auth.email && auth.token && auth.url) {
+        loginView.classList.add('hidden');
+        dashboard.classList.remove('hidden');
+        document.getElementById('user-email-display').textContent = auth.email;
+        refreshData();
+    } else {
+        loginView.classList.remove('hidden');
+        dashboard.classList.add('hidden');
+    }
+}
+
+function handleLogin(event) {
+    event.preventDefault();
+    const email = document.getElementById('login-email').value.trim();
+    const token = document.getElementById('login-token').value.trim();
+    const url = document.getElementById('login-url').value.trim();
+
+    if (!email || !token || !url) {
+        alert('Veuillez remplir tous les champs.');
+        return;
+    }
+
+    localStorage.setItem('badgeuse_email', email);
+    localStorage.setItem('badgeuse_token', token);
+    localStorage.setItem('badgeuse_url', url);
+
+    auth.email = email;
+    auth.token = token;
+    auth.url = url;
+
+    checkAuthState();
+}
+
+function handleLogout() {
+    if (confirm('Voulez-vous vous déconnecter ?')) {
+        localStorage.removeItem('badgeuse_email');
+        localStorage.removeItem('badgeuse_token');
+        localStorage.removeItem('badgeuse_url');
+        auth = { email: '', token: '', url: '' };
+        checkAuthState();
+    }
+}
+
+async function refreshData() {
+    if (!auth.url || !auth.token) return;
+
+    const icon = document.getElementById('refresh-icon');
+    if (icon) icon.classList.add('fa-spin');
+
+    try {
+        const fetchUrl = `${auth.url}?action=read&token=${encodeURIComponent(auth.token)}`;
+        const response = await fetch(fetchUrl);
+        const data = await response.json();
+
+        if (data.error) {
+            throw new Error(data.error);
+        }
+
+        rawEvents = (data || []).sort((a, b) => new Date(a.time) - new Date(b.time));
+        processEvents();
+        updateUI();
+    } catch (error) {
+        console.error('Erreur de synchronisation :', error);
+        alert('Erreur lors de la récupération des données : ' + error.message + '\nVérifiez votre URL et votre mot de passe.');
+    } finally {
+        if (icon) icon.classList.remove('fa-spin');
+    }
+}
+
+async function sendEvent(eventType) {
+    if (!auth.url || !auth.token) return;
+
     const place = document.getElementById('workplace-select').value;
     const now = new Date().toISOString();
 
-    events.push({
-        id: Date.now().toString(),
-        time: now,
-        event: type,
-        place: place
-    });
+    try {
+        const targetUrl = `${auth.url}?token=${encodeURIComponent(auth.token)}&event=${eventType}&place=${encodeURIComponent(place)}&time=${encodeURIComponent(now)}`;
+        const response = await fetch(targetUrl);
+        const result = await response.json();
 
-    saveAndRefresh();
-}
+        if (result.error) {
+            throw new Error(result.error);
+        }
 
-function saveAndRefresh() {
-    localStorage.setItem('badgeuse_events', JSON.stringify(events));
-    processEvents();
-    updateUI();
+        alert(`Événement "${eventType}" (${place}) enregistré avec succès !`);
+        refreshData();
+    } catch (error) {
+        console.error('Erreur d\'envoi :', error);
+        alert('Erreur lors de l\'enregistrement : ' + error.message);
+    }
 }
 
 function processEvents() {
-    // Sort events ascending by time
-    events.sort((a, b) => new Date(a.time) - new Date(b.time));
-
     processedSessions = [];
     let currentEntry = null;
 
-    events.forEach(ev => {
+    rawEvents.forEach(ev => {
+        if (!ev.time) return;
         const evTime = new Date(ev.time);
         const eventType = (ev.event || '').toLowerCase().trim();
 
-        if (eventType === 'entree') {
+        if (eventType.includes('entree') || eventType.includes('in') || eventType.includes('arrivée')) {
             if (currentEntry) {
-                // Unclosed previous entry -> close it as open/incomplete
                 processedSessions.push({
-                    id: currentEntry.id,
                     date: formatDate(currentEntry.time),
                     rawDate: new Date(currentEntry.time),
                     place: currentEntry.place || 'Bureau',
@@ -63,7 +132,7 @@ function processEvents() {
                 });
             }
             currentEntry = ev;
-        } else if (eventType === 'sortie') {
+        } else if (eventType.includes('sortie') || eventType.includes('out') || eventType.includes('départ')) {
             if (currentEntry) {
                 const entryTime = new Date(currentEntry.time);
                 const exitTime = evTime;
@@ -71,7 +140,6 @@ function processEvents() {
                 const durationMinutes = diffMs > 0 ? Math.floor(diffMs / 60000) : 0;
 
                 processedSessions.push({
-                    id: currentEntry.id,
                     date: formatDate(entryTime),
                     rawDate: entryTime,
                     place: currentEntry.place || ev.place || 'Bureau',
@@ -82,9 +150,7 @@ function processEvents() {
                 });
                 currentEntry = null;
             } else {
-                // Sortie without entry
                 processedSessions.push({
-                    id: ev.id,
                     date: formatDate(evTime),
                     rawDate: evTime,
                     place: ev.place || 'Bureau',
@@ -99,7 +165,6 @@ function processEvents() {
 
     if (currentEntry) {
         processedSessions.push({
-            id: currentEntry.id,
             date: formatDate(new Date(currentEntry.time)),
             rawDate: new Date(currentEntry.time),
             place: currentEntry.place || 'Bureau',
@@ -110,7 +175,6 @@ function processEvents() {
         });
     }
 
-    // Sort descending by date for display
     processedSessions.sort((a, b) => b.rawDate - a.rawDate);
 }
 
@@ -124,7 +188,7 @@ function updateKPIs() {
     const todayStr = new Date().toDateString();
     let todayMinutes = 0;
     let isCurrentlyPresent = false;
-    let lastEvent = events.length > 0 ? events[events.length - 1] : null;
+    let lastEvent = rawEvents.length > 0 ? rawEvents[rawEvents.length - 1] : null;
 
     processedSessions.forEach(s => {
         if (new Date(s.rawDate).toDateString() === todayStr) {
@@ -139,7 +203,6 @@ function updateKPIs() {
         }
     });
 
-    // Update Header Status Badge
     const stateBadge = document.getElementById('current-state-badge');
     const actionTitle = document.getElementById('current-action-title');
     const todayStatusEl = document.getElementById('kpi-today-status');
@@ -153,14 +216,14 @@ function updateKPIs() {
     } else {
         stateBadge.textContent = 'Statut : Absent(e) 🔴';
         stateBadge.className = 'text-xs uppercase tracking-wider bg-rose-500/30 text-rose-100 px-3 py-1 rounded-full font-medium';
-        actionTitle.textContent = 'Prêt à pointer';
+        actionTitle.textContent = 'Pointage Rapide';
         todayStatusEl.textContent = 'Statut : Absent(e)';
         todayStatusEl.className = 'text-xs text-slate-500 mt-1';
     }
 
     document.getElementById('kpi-today').textContent = formatHoursMinutes(todayMinutes);
 
-    // This week's minutes
+    // Week minutes
     const now = new Date();
     const dayOfWeek = now.getDay() === 0 ? 6 : now.getDay() - 1;
     const monday = new Date(now);
@@ -175,10 +238,9 @@ function updateKPIs() {
     });
 
     document.getElementById('kpi-week').textContent = formatHoursMinutes(weekMinutes);
-    document.getElementById('kpi-week-target').textContent = `Objectif : ${weeklyTarget}h 00m`;
 
-    // Overtime
-    const targetMinutes = weeklyTarget * 60;
+    // Overtime vs 35h
+    const targetMinutes = 35 * 60;
     const overtimeMinutes = weekMinutes - targetMinutes;
     const overtimeEl = document.getElementById('kpi-overtime');
     if (overtimeMinutes >= 0) {
@@ -198,7 +260,7 @@ function updateKPIs() {
 function updateTable(sessions) {
     const tbody = document.getElementById('sessions-table-body');
     if (sessions.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400">Aucun pointage enregistré. Cliquez sur "Arrivée" pour commencer.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400">Aucun pointage trouvé dans le Google Sheet.</td></tr>`;
         return;
     }
 
@@ -217,11 +279,6 @@ function updateTable(sessions) {
                 <td class="py-3.5 px-6 text-slate-600">${s.exitTime ? formatTime(s.exitTime) : '<span class="text-amber-600 font-medium">En cours...</span>'}</td>
                 <td class="py-3.5 px-6 font-semibold text-slate-800">${formatHoursMinutes(s.durationMinutes)}</td>
                 <td class="py-3.5 px-6"><span class="px-2.5 py-1 rounded-full text-xs font-medium ${badgeColor}">${s.status}</span></td>
-                <td class="py-3.5 px-6 text-right">
-                    <button onclick="deleteSession('${s.id}')" class="text-slate-400 hover:text-rose-600 p-1.5 transition" title="Supprimer">
-                        <i class="fa-solid fa-trash-can"></i>
-                    </button>
-                </td>
             </tr>
         `;
     }).join('');
@@ -302,82 +359,6 @@ function updateWeeklyChart() {
             }
         }
     });
-}
-
-function deleteSession(id) {
-    if (confirm('Voulez-vous supprimer cet événement ?')) {
-        events = events.filter(e => e.id !== id);
-        saveAndRefresh();
-    }
-}
-
-function addManualEntryPrompt() {
-    const place = prompt('Lieu du pointage :', 'Anjou Etude');
-    if (!place) return;
-    const type = prompt('Type (entree ou sortie) :', 'entree');
-    if (!type || (type !== 'entree' && type !== 'sortie')) return;
-    const dateStr = prompt('Date et heure (AAAA-MM-JJTHH:MM ou laisser vide pour maintenant) :', '');
-
-    const time = dateStr ? new Date(dateStr).toISOString() : new Date().toISOString();
-
-    events.push({
-        id: Date.now().toString(),
-        time: time,
-        event: type,
-        place: place
-    });
-
-    saveAndRefresh();
-}
-
-function exportData() {
-    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(events, null, 2));
-    const downloadAnchor = document.createElement('a');
-    downloadAnchor.setAttribute("href", dataStr);
-    downloadAnchor.setAttribute("download", `badgeuse_backup_${new Date().toISOString().slice(0, 10)}.json`);
-    document.body.appendChild(downloadAnchor);
-    downloadAnchor.click();
-    downloadAnchor.remove();
-}
-
-function importData(event) {
-    const file = event.target.files[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = function(e) {
-        try {
-            const imported = JSON.parse(e.target.result);
-            if (Array.isArray(imported)) {
-                events = imported;
-                saveAndRefresh();
-                alert('Données importées avec succès !');
-            } else {
-                alert('Format de fichier invalide.');
-            }
-        } catch (err) {
-            alert('Erreur lors de la lecture du fichier : ' + err.message);
-        }
-    };
-    reader.readAsText(file);
-}
-
-function clearAllData() {
-    if (confirm('Êtes-vous sûr de vouloir effacer toutes vos données de pointage ?')) {
-        events = [];
-        localStorage.removeItem('badgeuse_events');
-        processEvents();
-        updateUI();
-        closeSettings();
-    }
-}
-
-function openSettings() {
-    document.getElementById('settings-modal').classList.remove('hidden');
-}
-
-function closeSettings() {
-    document.getElementById('settings-modal').classList.add('hidden');
 }
 
 // Helpers
