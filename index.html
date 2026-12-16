@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Badgeuse 1-Clic & Statistiques</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#4f46e5">
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-indigo-600 text-white shadow-md">
+        <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-indigo-700 p-2.5 rounded-xl shadow-inner">
+                    <i class="fa-solid fa-business-time text-2xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold tracking-tight">Badgeuse 1-Clic</h1>
+                    <p class="text-xs text-indigo-200">Sans configuration &bull; 100% Local & Privé</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap justify-center">
+                <button onclick="exportData()" class="bg-indigo-700 hover:bg-indigo-800 text-white px-3 py-2 rounded-lg text-xs font-medium transition flex items-center gap-1.5 shadow-sm" title="Sauvegarder mes données">
+                    <i class="fa-solid fa-download"><b></b></i> Exporter
+                </button>
+                <label class="bg-indigo-700 hover:bg-indigo-800 text-white px-3 py-2 rounded-lg text-xs font-medium transition flex items-center gap-1.5 shadow-sm cursor-pointer" title="Restaurer une sauvegarde">
+                    <i class="fa-solid fa-upload"></i> Importer
+                    <input type="file" id="import-file" accept=".json" onchange="importData(event)" class="hidden">
+                </label>
+                <button onclick="openSettings()" class="bg-indigo-700 hover:bg-indigo-800 text-white px-3 py-2 rounded-lg text-xs font-medium transition flex items-center gap-1.5 shadow-sm">
+                    <i class="fa-solid fa-gear"></i> Réglages
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 py-6 space-y-6">
+
+        <!-- Quick 1-Click Action Card -->
+        <div class="bg-gradient-to-r from-indigo-500 to-violet-600 text-white p-6 rounded-2xl shadow-lg flex flex-col md:flex-row justify-between items-center gap-6">
+            <div class="space-y-1 text-center md:text-left">
+                <span class="text-xs uppercase tracking-wider bg-white/20 px-3 py-1 rounded-full font-medium" id="current-state-badge">Statut : Absent</span>
+                <h2 class="text-2xl font-bold mt-2" id="current-action-title">Prêt à pointer</h2>
+                <p class="text-xs text-indigo-100">Touchez un bouton ci-dessous pour enregistrer votre arrivée ou votre départ instantanément.</p>
+            </div>
+
+            <div class="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto">
+                <div class="w-full sm:w-auto">
+                    <select id="workplace-select" class="w-full px-3 py-2.5 bg-white/10 border border-white/20 rounded-xl text-white text-sm focus:outline-none focus:ring-2 focus:ring-white">
+                        <option value="Anjou Etude" class="text-slate-800">Anjou Etude</option>
+                        <option value="Bureau Secondaire" class="text-slate-800">Bureau Secondaire</option>
+                        <option value="Télétravail" class="text-slate-800">Télétravail</option>
+                    </select>
+                </div>
+                <div class="grid grid-cols-2 gap-2 w-full sm:w-auto">
+                    <button onclick="recordEvent('entree')" class="bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-3 px-5 rounded-xl shadow-md transition flex items-center justify-center gap-2 text-sm whitespace-nowrap">
+                        <i class="fa-solid fa-right-to-bracket"></i> Arrivée
+                    </button>
+                    <button onclick="recordEvent('sortie')" class="bg-rose-500 hover:bg-rose-600 text-white font-bold py-3 px-5 rounded-xl shadow-md transition flex items-center justify-center gap-2 text-sm whitespace-nowrap">
+                        <i class="fa-solid fa-right-from-bracket"></i> Départ
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- KPI Cards Grid -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Aujourd'hui</p>
+                    <h3 class="text-2xl font-bold text-slate-800 mt-1" id="kpi-today">0h 00m</h3>
+                    <p class="text-xs text-slate-500 mt-1" id="kpi-today-status">Statut : Absent</p>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl">
+                    <i class="fa-solid fa-clock"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Cette Semaine</p>
+                    <h3 class="text-2xl font-bold text-slate-800 mt-1" id="kpi-week">0h 00m</h3>
+                    <p class="text-xs text-slate-500 mt-1" id="kpi-week-target">Objectif : 35h 00m</p>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl">
+                    <i class="fa-solid fa-calendar-week"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Heures Sup. / Solde</p>
+                    <h3 class="text-2xl font-bold text-emerald-600 mt-1" id="kpi-overtime">+0h 00m</h3>
+                    <p class="text-xs text-slate-500 mt-1">Cumul hebdomadaire</p>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center text-xl">
+                    <i class="fa-solid fa-chart-line"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Dernier Pointage</p>
+                    <h3 class="text-lg font-bold text-slate-800 mt-1 truncate max-w-[180px]" id="kpi-last">Aucun</h3>
+                    <p class="text-xs text-slate-500 mt-1" id="kpi-last-place">-</p>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-xl">
+                    <i class="fa-solid fa-map-pin"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Chart Section -->
+        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex flex-col">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-base font-bold text-slate-800">Temps de présence par jour (Cette semaine)</h2>
+                <span class="text-xs bg-slate-100 text-slate-600 px-2.5 py-1 rounded-lg font-medium">Heures travaillées</span>
+            </div>
+            <div class="relative flex-grow h-64">
+                <canvas id="weeklyChart"></canvas>
+            </div>
+        </div>
+
+        <!-- History Table Section -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+            <div class="p-6 border-b border-slate-100 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <div>
+                    <h2 class="text-base font-bold text-slate-800">Historique des sessions</h2>
+                    <p class="text-xs text-slate-500">Liste des paires Arrivée / Départ enregistrées sur l'appareil</p>
+                </div>
+                <div class="flex items-center gap-2 w-full sm:w-auto">
+                    <input type="text" id="search-input" placeholder="Filtrer par lieu ou date..." oninput="filterTable()" class="px-3 py-2 text-sm border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none w-full sm:w-64">
+                    <button onclick="addManualEntryPrompt()" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-600 px-3 py-2 rounded-lg text-sm font-medium transition flex items-center gap-1.5 whitespace-nowrap">
+                        <i class="fa-solid fa-plus"></i> Ajouter
+                    </button>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50 text-slate-500 uppercase text-[11px] tracking-wider border-b border-slate-100">
+                            <th class="py-3 px-6 font-semibold">Date</th>
+                            <th class="py-3 px-6 font-semibold">Lieu</th>
+                            <th class="py-3 px-6 font-semibold">Arrivée</th>
+                            <th class="py-3 px-6 font-semibold">Départ</th>
+                            <th class="py-3 px-6 font-semibold">Durée</th>
+                            <th class="py-3 px-6 font-semibold">Statut</th>
+                            <th class="py-3 px-6 font-semibold text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="sessions-table-body" class="divide-y divide-slate-100 text-sm">
+                        <!-- Populated by JS -->
+                        <tr>
+                            <td colspan="7" class="py-8 text-center text-slate-400">Aucun pointage enregistré. Cliquez sur "Arrivée" pour commencer.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 mt-12 py-6 text-center text-xs text-slate-400">
+        <p>Badgeuse 1-Clic PWA &bull; Fonctionne hors-ligne sur iPhone et Android</p>
+    </footer>
+
+    <!-- Settings / Info Modal -->
+    <div id="settings-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden flex flex-col">
+            <div class="p-5 bg-indigo-600 text-white flex justify-between items-center">
+                <h3 class="font-bold text-lg flex items-center gap-2"><i class="fa-solid fa-gear"></i> Réglages & Installation</h3>
+                <button onclick="closeSettings()" class="text-indigo-200 hover:text-white text-lg font-bold"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+
+            <div class="p-6 space-y-4 text-sm text-slate-600">
+                <div>
+                    <h4 class="font-bold text-slate-800 mb-1">Installer comme application (PWA)</h4>
+                    <p class="text-xs">Pour utiliser cette application comme une appli native sur votre téléphone :</p>
+                    <ul class="list-disc list-inside text-xs mt-1 space-y-1">
+                        <li><strong>iPhone (Safari) :</strong> Touchez le bouton Partager <i class="fa-solid fa-arrow-up-from-bracket"></i> puis <em>Sur l'écran d'accueil</em>.</li>
+                        <li><strong>Android (Chrome) :</strong> Touchez le menu <i class="fa-solid fa-ellipsis-vertical"></i> puis <em>Ajouter à l'écran d'accueil</em>.</li>
+                    </ul>
+                </div>
+
+                <div class="pt-4 border-t border-slate-100">
+                    <h4 class="font-bold text-slate-800 mb-1">Objectif hebdomadaire</h4>
+                    <div class="flex items-center gap-2 mt-1">
+                        <input type="number" id="weekly-target-hours" value="35" class="w-20 px-3 py-1.5 border border-slate-200 rounded-lg text-sm" min="1" max="60">
+                        <span class="text-xs">heures par semaine</span>
+                    </div>
+                </div>
+
+                <div class="pt-4 border-t border-slate-100">
+                    <h4 class="font-bold text-rose-600 mb-1">Zone de danger</h4>
+                    <p class="text-xs mb-2">Effacer toutes les données enregistrées sur cet appareil.</p>
+                    <button onclick="clearAllData()" class="bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs px-4 py-2 rounded-lg font-medium transition">
+                        Réinitialiser toutes les données
+                    </button>
+                </div>
+            </div>
+
+            <div class="p-4 bg-slate-50 border-t border-slate-200 flex justify-end">
+                <button onclick="closeSettings()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-lg transition text-sm shadow-sm">Fermer</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Application Script -->
+    <script src="app.js"></script>
+</body>
+</html>
