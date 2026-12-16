@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Badgeuse Automatique - Connexion</title>
+    <title>Badgeuse Automatique - Assistant de Configuration</title>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Chart.js CDN -->
@@ -16,38 +16,89 @@
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
 
-    <!-- Login View (Shown if not logged in) -->
-    <div id="login-view" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden flex flex-col">
+    <!-- Login & Setup Wizard View (Shown if not configured) -->
+    <div id="login-view" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden flex flex-col my-8">
             <div class="p-6 bg-indigo-600 text-white text-center">
                 <div class="w-14 h-14 bg-indigo-700 rounded-2xl mx-auto flex items-center justify-center text-2xl shadow-inner mb-3">
-                    <i class="fa-solid fa-business-time"></i>
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
                 </div>
-                <h2 class="text-xl font-bold">Connexion Badgeuse</h2>
-                <p class="text-xs text-indigo-200 mt-1">Accédez à vos statistiques de présence synchronisées</p>
+                <h2 class="text-xl font-bold">Assistant de Configuration Badgeuse</h2>
+                <p class="text-xs text-indigo-200 mt-1">Configurez votre liaison Google Sheet en quelques clics</p>
             </div>
 
-            <form id="login-form" onsubmit="handleLogin(event)" class="p-6 space-y-4">
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Adresse E-mail</label>
-                    <input type="email" id="login-email" required placeholder="votre.email@domaine.com" class="w-full px-3 py-2.5 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+            <div class="p-6 space-y-6 max-h-[75vh] overflow-y-auto text-sm">
+                <!-- Step-by-step guide -->
+                <div class="space-y-4">
+                    <div class="bg-indigo-50 border border-indigo-100 p-4 rounded-xl space-y-2">
+                        <h3 class="font-bold text-indigo-900 flex items-center gap-2"><span class="w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs">1</span> Créer votre Google Sheet</h3>
+                        <p class="text-xs text-indigo-700">Cliquez ci-dessous pour créer instantanément une nouvelle feuille de calcul vide sur votre Google Drive.</p>
+                        <a href="https://sheets.new" target="_blank" class="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-4 py-2 rounded-lg transition shadow-sm">
+                            <i class="fa-solid fa-file-excel"></i> Créer un Google Sheet vierge <i class="fa-solid fa-external-link text-[10px]"></i>
+                        </a>
+                    </div>
+
+                    <div class="bg-indigo-50 border border-indigo-100 p-4 rounded-xl space-y-2">
+                        <h3 class="font-bold text-indigo-900 flex items-center gap-2"><span class="w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs">2</span> Ajouter le script de liaison</h3>
+                        <p class="text-xs text-indigo-700">Dans votre Google Sheet, allez dans <strong>Extensions > Apps Script</strong>, effacez tout et collez le code ci-dessous :</p>
+
+                        <div class="relative">
+                            <pre id="script-code-box" class="bg-slate-900 text-emerald-400 p-3 rounded-lg text-[11px] overflow-x-auto font-mono max-h-36">const TOKEN = 'VOTRE_MOT_DE_PASSE';
+
+function doGet(e) {
+  const p = e.parameter || {};
+  if (p.token !== TOKEN) return ContentService.createTextOutput(JSON.stringify({ error: 'token' }));
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Presences') || SpreadsheetApp.getActiveSpreadsheet().insertSheet('Presences');
+  if (p.action === 'read') {
+    const rows = sh.getDataRange().getValues().slice(1).map(r => ({ time: new Date(r[0]).toISOString(), event: r[1], place: r[2] }));
+    return ContentService.createTextOutput(JSON.stringify(rows)).setMimeType(ContentService.MimeType.JSON);
+  }
+  sh.appendRow([new Date(), p.event || 'entree', p.place || 'Bureau']);
+  return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+}
+function doPost(e) { return doGet(e); }</pre>
+                            <button type="button" onclick="copyScriptCode()" class="absolute top-2 right-2 bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] px-2.5 py-1 rounded font-medium shadow transition flex items-center gap-1.5">
+                                <i class="fa-solid fa-copy"></i> Copier le code
+                            </button>
+                        </div>
+                        <div class="flex gap-3 pt-1">
+                            <a href="https://script.google.com/create" target="_blank" class="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 hover:underline">
+                                <i class="fa-solid fa-code"></i> Ouvrir Google Apps Script <i class="fa-solid fa-external-link text-[10px]"></i>
+                            </a>
+                        </div>
+                    </div>
+
+                    <div class="bg-indigo-50 border border-indigo-100 p-4 rounded-xl space-y-2">
+                        <h3 class="font-bold text-indigo-900 flex items-center gap-2"><span class="w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs">3</span> Déployer l'application web</h3>
+                        <p class="text-xs text-indigo-700">Dans Apps Script, cliquez sur <strong>Déployer > Nouveau déploiement</strong> &gt; Type : <strong>Application Web</strong> &gt; Exécuter en tant que : <strong>Moi</strong> &gt; Qui a accès : <strong>Tout le monde</strong>. Copiez l'URL en <code>/exec</code>.</p>
+                    </div>
                 </div>
 
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Mot de passe / Token secret</label>
-                    <input type="password" id="login-token" required placeholder="Votre mot de passe Apps Script" class="w-full px-3 py-2.5 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none">
-                    <p class="text-[11px] text-slate-400 mt-1">Le mot de passe configuré dans votre script Google.</p>
-                </div>
+                <!-- Credentials Form -->
+                <form id="login-form" onsubmit="handleLogin(event)" class="border-t border-slate-200 pt-5 space-y-4">
+                    <h3 class="font-bold text-slate-800 text-sm">Entrez vos identifiants de connexion</h3>
 
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">URL Google Apps Script Web App</label>
-                    <input type="url" id="login-url" required placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2.5 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none">
-                </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Votre E-mail</label>
+                            <input type="email" id="login-email" required placeholder="nom@domaine.com" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Mot de passe secret (TOKEN)</label>
+                            <input type="password" id="login-token" required placeholder="Le mot de passe du script" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                        </div>
+                    </div>
 
-                <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-xl shadow-md transition text-sm flex items-center justify-center gap-2">
-                    <i class="fa-solid fa-right-to-bracket"></i> Se connecter & Synchroniser
-                </button>
-            </form>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">URL de l'Application Web Apps Script (se terminant par /exec)</label>
+                        <input type="url" id="login-url" required placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                    </div>
+
+                    <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-xl shadow-md transition text-sm flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-check"></i> Enregistrer & Accéder à l'application
+                    </button>
+                </form>
+            </div>
         </div>
     </div>
 
@@ -69,8 +120,8 @@
                     <button onclick="refreshData()" class="bg-indigo-700 hover:bg-indigo-800 text-white px-3.5 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 shadow-sm">
                         <i class="fa-solid fa-rotate" id="refresh-icon"></i> Actualiser
                     </button>
-                    <button onclick="handleLogout()" class="bg-indigo-800 hover:bg-rose-600 text-indigo-100 hover:text-white px-3.5 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 shadow-sm" title="Déconnexion">
-                        <i class="fa-solid fa-right-from-bracket"></i> Déconnexion
+                    <button onclick="handleLogout()" class="bg-indigo-800 hover:bg-rose-600 text-indigo-100 hover:text-white px-3.5 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 shadow-sm" title="Déconnexion / Configuration">
+                        <i class="fa-solid fa-gear"></i> Paramètres
                     </button>
                 </div>
             </div>

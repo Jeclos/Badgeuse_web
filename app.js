@@ -1,4 +1,4 @@
-// Badgeuse Web App with Email & Token Login
+// Badgeuse Web App with Guided Setup Wizard & Email/Token Login
 
 let auth = {
     email: localStorage.getItem('badgeuse_email') || '',
@@ -29,6 +29,15 @@ function checkAuthState() {
     }
 }
 
+function copyScriptCode() {
+    const codeText = document.getElementById('script-code-box').innerText;
+    navigator.clipboard.writeText(codeText).then(() => {
+        alert('Code du script copié dans le presse-papier ! Vous pouvez le coller dans Apps Script.');
+    }).catch(err => {
+        alert('Erreur lors de la copie : ' + err);
+    });
+}
+
 function handleLogin(event) {
     event.preventDefault();
     const email = document.getElementById('login-email').value.trim();
@@ -52,11 +61,17 @@ function handleLogin(event) {
 }
 
 function handleLogout() {
-    if (confirm('Voulez-vous vous déconnecter ?')) {
+    if (confirm('Voulez-vous modifier vos paramètres de configuration ?')) {
         localStorage.removeItem('badgeuse_email');
         localStorage.removeItem('badgeuse_token');
         localStorage.removeItem('badgeuse_url');
         auth = { email: '', token: '', url: '' };
+
+        // Pre-fill fields if available
+        document.getElementById('login-email').value = auth.email;
+        document.getElementById('login-token').value = auth.token;
+        document.getElementById('login-url').value = auth.url;
+
         checkAuthState();
     }
 }
