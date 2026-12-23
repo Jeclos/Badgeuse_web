@@ -88,7 +88,7 @@ function doPost(e) { return doGet(e); }</pre>
                             <li>Enregistrez le script dans Apps Script (<code>Ctrl + S</code>).</li>
                             <li>Cliquez sur <strong>Déployer > Nouveau déploiement</strong> &gt; Type : <strong>Application Web</strong>.</li>
                             <li>Exécuter en tant que : <strong>Moi</strong> &bull; Qui a accès : <strong>Tout le monde</strong> (*Anyone*).</li>
-                            <li>Cliquez sur <strong>Déployer</strong> et <strong>autorisez l'accès Google</strong> (si Google affiche un avertissement de sécurité, cliquez sur <em>Paramètres avancés</em> puis <em>Accéder à... (non sécurisé)</em>).</li>
+                            <li>Cliquez sur <strong>Déployer</strong> et <strong>autorisez l'accès Google</strong>.</li>
                             <li>Copiez l'URL en <code>/exec</code>.</li>
                         </ol>
                     </div>
@@ -163,6 +163,9 @@ function doPost(e) { return doGet(e); }</pre>
                 <div class="pt-4 border-t border-slate-100 flex flex-col gap-2">
                     <button onclick="openWizardForNewAccount()" class="w-full bg-indigo-50 hover:bg-indigo-100 text-indigo-600 font-medium py-2.5 px-4 rounded-xl transition text-sm flex items-center justify-center gap-2">
                         <i class="fa-solid fa-plus"></i> Créer / Ajouter un nouveau Google Sheet
+                    </button>
+                    <button onclick="resetAllAccounts()" class="w-full bg-rose-50 hover:bg-rose-100 text-rose-600 font-medium py-2.5 px-4 rounded-xl transition text-xs flex items-center justify-center gap-2 mt-2">
+                        <i class="fa-solid fa-trash-can"></i> Réinitialiser tous les comptes
                     </button>
                 </div>
             </div>
@@ -408,7 +411,7 @@ function doPost(e) { return doGet(e); }</pre>
         </div>
     </div>
 
-    <!-- Application Script with Cache Buster v13 -->
-    <script src="app.js?v=13"></script>
+    <!-- Application Script with Cache Buster v14 -->
+    <script src="app.js?v=14"></script>
 </body>
 </html>

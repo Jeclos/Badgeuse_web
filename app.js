@@ -159,6 +159,15 @@ function deleteProfile(email) {
     }
 }
 
+function resetAllAccounts() {
+    if (confirm('Voulez-vous effacer tous les comptes enregistrés et recommencer la configuration ?')) {
+        localStorage.clear();
+        auth = { email: '', token: '', url: '' };
+        closeAccountsModal();
+        checkAuthState();
+    }
+}
+
 function openWizardForNewAccount() {
     closeAccountsModal();
     document.getElementById('setup-view').classList.remove('hidden');
