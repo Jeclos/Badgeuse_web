@@ -283,25 +283,33 @@ function doPost(e) { return doGet(e); }</pre>
         </footer>
     </div>
 
-    <!-- Help & Auto URLs Modal -->
+    <!-- Help & Auto URLs Modal with Tabs -->
     <div id="help-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
         <div class="bg-white rounded-2xl shadow-xl max-w-2xl w-full overflow-hidden flex flex-col max-h-[90vh]">
             <div class="p-5 bg-indigo-600 text-white flex justify-between items-center">
-                <h3 class="font-bold text-lg flex items-center gap-2"><i class="fa-solid fa-book"></i> Guide & URLs d'automatisation</h3>
+                <h3 class="font-bold text-lg flex items-center gap-2"><i class="fa-solid fa-book"></i> Guide d'automatisation mobile</h3>
                 <button onclick="closeHelpModal()" class="text-indigo-200 hover:text-white text-lg font-bold"><i class="fa-solid fa-xmark"></i></button>
             </div>
 
             <div class="p-6 overflow-y-auto space-y-6 text-sm text-slate-700">
-                <div class="space-y-2">
-                    <h4 class="font-bold text-indigo-900 text-base"><i class="fa-solid fa-circle-info"></i> Vos URLs d'automatisation personnalisées</h4>
-                    <p class="text-xs text-slate-500">Copiez directement ces liens prêts à l'emploi (avec votre URL et votre token intégrés) pour configurer vos automatisations sur iPhone (Raccourcis) ou Android (MacroDroid).</p>
+                <!-- Platform Tab Selector -->
+                <div class="flex border-b border-slate-200">
+                    <button onclick="switchTab('ios')" id="tab-ios" class="flex-1 py-3 text-center font-bold text-sm border-b-2 border-indigo-600 text-indigo-600 transition flex items-center justify-center gap-2">
+                        <i class="fa-brands fa-apple text-base"></i> iPhone (iOS)
+                    </button>
+                    <button onclick="switchTab('android')" id="tab-android" class="flex-1 py-3 text-center font-bold text-sm border-b-2 border-transparent text-slate-400 hover:text-slate-600 transition flex items-center justify-center gap-2">
+                        <i class="fa-brands fa-android text-base"></i> Android
+                    </button>
                 </div>
 
-                <div class="space-y-3">
+                <!-- URLs Section (Common) -->
+                <div class="space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                    <h4 class="font-bold text-slate-800 text-xs uppercase tracking-wider"><i class="fa-solid fa-link"></i> Vos URLs personnelles pré-remplies</h4>
+
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">URL pour l'Arrivée (Entrée)</label>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">URL Arrivée (Entrée)</label>
                         <div class="flex gap-2">
-                            <input type="text" id="auto-url-entree" readonly class="w-full px-3 py-2 text-xs bg-slate-100 border border-slate-200 rounded-lg font-mono">
+                            <input type="text" id="auto-url-entree" readonly class="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg font-mono">
                             <button onclick="copyAutoUrl('entree')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-3 py-2 rounded-lg font-medium transition whitespace-nowrap">
                                 <i class="fa-solid fa-copy"></i> Copier
                             </button>
@@ -309,9 +317,9 @@ function doPost(e) { return doGet(e); }</pre>
                     </div>
 
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">URL pour le Départ (Sortie)</label>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">URL Départ (Sortie)</label>
                         <div class="flex gap-2">
-                            <input type="text" id="auto-url-sortie" readonly class="w-full px-3 py-2 text-xs bg-slate-100 border border-slate-200 rounded-lg font-mono">
+                            <input type="text" id="auto-url-sortie" readonly class="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg font-mono">
                             <button onclick="copyAutoUrl('sortie')" class="bg-rose-600 hover:bg-rose-700 text-white text-xs px-3 py-2 rounded-lg font-medium transition whitespace-nowrap">
                                 <i class="fa-solid fa-copy"></i> Copier
                             </button>
@@ -319,12 +327,42 @@ function doPost(e) { return doGet(e); }</pre>
                     </div>
                 </div>
 
-                <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2">
-                    <h4 class="font-bold text-slate-800 text-xs uppercase tracking-wider"><i class="fa-solid fa-mobile-screen"></i> Rappel configuration mobile</h4>
-                    <ul class="list-disc list-inside text-xs text-slate-600 space-y-1">
-                        <li><strong>iPhone :</strong> Créez une automatisation de lieu (*Quand j'arrive* / *Quand je pars*) &gt; Action *Obtenir le contenu de l'URL* &gt; Collez l'URL correspondante ci-dessus.</li>
-                        <li><strong>Android :</strong> Créez une macro MacroDroid avec un déclencheur géolocalisation &gt; Action *Requête HTTP GET* &gt; Collez l'URL ci-dessus.</li>
-                    </ul>
+                <!-- iOS Instructions Panel -->
+                <div id="panel-ios" class="space-y-3 text-xs leading-relaxed">
+                    <h4 class="font-bold text-indigo-900 text-sm flex items-center gap-2">
+                        <i class="fa-solid fa-mobile-screen-button text-indigo-600"></i> Guide complet configuration iPhone (Raccourcis)
+                    </h4>
+                    <ol class="list-decimal list-inside space-y-2 text-slate-600">
+                        <li>Ouvrez l'application native <strong>Raccourcis</strong> sur votre iPhone.</li>
+                        <li>Allez dans l'onglet <strong>Automatisation</strong> en bas de l'écran, puis touchez le <strong>+</strong> en haut à droite.</li>
+                        <li>Choisissez <strong>Lieu</strong>. Sélectionnez votre position de travail et définissez un rayon d'environ <strong>100 mètres</strong>.</li>
+                        <li>Cochez <strong>Quand j'arrive</strong>, puis sélectionnez <strong>Exécuter immédiatement</strong> (très important) et décochez <em>Notifier lors de l'exécution</em>. Touchez <em>Suivant</em>.</li>
+                        <li>Touchez <strong>Nouvelle automatisation vide</strong>.</li>
+                        <li>Appuyez sur <strong>Ajouter une action</strong>, recherchez et sélectionnez <strong>Obtenir le contenu de l'URL</strong>.</li>
+                        <li>Dans le champ URL, <strong>collez l'URL Arrivée</strong> copiée ci-dessus.</li>
+                        <li>Touchez <strong>Terminé</strong>.</li>
+                        <li>*Répétez l'opération* pour le départ en créant une seconde automatisation sur le <strong>Lieu</strong> avec <strong>Quand je pars</strong> et l'<strong>URL Départ</strong>.</li>
+                    </ol>
+                </div>
+
+                <!-- Android Instructions Panel -->
+                <div id="panel-android" class="space-y-3 text-xs leading-relaxed hidden">
+                    <h4 class="font-bold text-indigo-900 text-sm flex items-center gap-2">
+                        <i class="fa-solid fa-robot text-emerald-600"></i> Guide complet configuration Android (MacroDroid)
+                    </h4>
+                    <ol class="list-decimal list-inside space-y-2 text-slate-600">
+                        <li>Téléchargez l'application gratuite <strong>MacroDroid</strong> sur le Play Store.</li>
+                        <li>Ouvrez l'app, allez dans l'onglet <strong>Macros</strong> et touchez <strong>+</strong> pour ajouter une macro.</li>
+                        <li><strong>Déclencheur :</strong> Appuyez sur <em>Lieu</em> &gt; <strong>Zone de géolocalisation</strong> &gt; Sélectionnez l'emplacement de votre lieu de travail sur la carte et choisissez <strong>Entrée de zone</strong>.</li>
+                        <li><strong>Actions :</strong> Appuyez sur <em>Connectivité</em> &gt; <strong>Requête HTTP (HTTP Get)</strong>.
+                            <ul class="list-disc list-inside pl-4 mt-1 space-y-0.5">
+                                <li>Méthode : <strong>GET</strong></li>
+                                <li>URL : <strong>Collez l'URL Arrivée</strong> copiée ci-dessus.</li>
+                            </ul>
+                        </li>
+                        <li>Donnez un nom à votre macro (ex: <em>Arrivée Bureau</em>) et sauvegardez.</li>
+                        <li>*Répétez l'opération* pour créer une seconde macro avec le déclencheur <strong>Sortie de zone</strong> et l'<strong>URL Départ</strong>.</li>
+                    </ol>
                 </div>
             </div>
 
@@ -334,7 +372,7 @@ function doPost(e) { return doGet(e); }</pre>
         </div>
     </div>
 
-    <!-- Application Script with Cache Buster v4 -->
-    <script src="app.js?v=4"></script>
+    <!-- Application Script with Cache Buster v5 -->
+    <script src="app.js?v=5"></script>
 </body>
 </html>

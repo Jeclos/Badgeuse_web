@@ -1,4 +1,4 @@
-// Badgeuse Web App with Guided Setup Wizard, Dynamic Token Generator & Help Modal
+// Badgeuse Web App with Guided Setup Wizard, Dynamic Token Generator & Platform Tabs Modal
 
 let auth = {
     email: localStorage.getItem('badgeuse_email') || '',
@@ -136,6 +136,25 @@ function openHelpModal() {
 
 function closeHelpModal() {
     document.getElementById('help-modal').classList.add('hidden');
+}
+
+function switchTab(platform) {
+    const tabIos = document.getElementById('tab-ios');
+    const tabAndroid = document.getElementById('tab-android');
+    const panelIos = document.getElementById('panel-ios');
+    const panelAndroid = document.getElementById('panel-android');
+
+    if (platform === 'ios') {
+        tabIos.className = 'flex-1 py-3 text-center font-bold text-sm border-b-2 border-indigo-600 text-indigo-600 transition flex items-center justify-center gap-2';
+        tabAndroid.className = 'flex-1 py-3 text-center font-bold text-sm border-b-2 border-transparent text-slate-400 hover:text-slate-600 transition flex items-center justify-center gap-2';
+        panelIos.classList.remove('hidden');
+        panelAndroid.classList.add('hidden');
+    } else {
+        tabAndroid.className = 'flex-1 py-3 text-center font-bold text-sm border-b-2 border-indigo-600 text-indigo-600 transition flex items-center justify-center gap-2';
+        tabIos.className = 'flex-1 py-3 text-center font-bold text-sm border-b-2 border-transparent text-slate-400 hover:text-slate-600 transition flex items-center justify-center gap-2';
+        panelAndroid.classList.remove('hidden');
+        panelIos.classList.add('hidden');
+    }
 }
 
 function copyAutoUrl(type) {
