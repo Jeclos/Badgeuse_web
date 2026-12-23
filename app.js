@@ -1,4 +1,4 @@
-// Badgeuse Web App with Export Options Modal, Lunch Break Deduction & Advanced Stats
+// Badgeuse Web App with Safe DOM Updates, Period Summary Header & Export Options
 
 let auth = {
     email: localStorage.getItem('badgeuse_email') || '',
@@ -9,6 +9,8 @@ let auth = {
 let rawEvents = [];
 let processedSessions = [];
 let filteredSessions = [];
+let currentPeriodStart = null;
+let currentPeriodEnd = null;
 let weeklyChartInstance = null;
 let editingEmail = null;
 
@@ -60,12 +62,12 @@ function closeExportModal() {
 function executeExportAction(actionType) {
     closeExportModal();
     if (actionType === 'download-pdf') {
-        printOrExportPDF(true); // Download/Save mode
+        printOrExportPDF(true);
     } else if (actionType === 'google-drive') {
         alert('Pour enregistrer sur Google Drive :\n1. Cliquez sur "Télécharger en PDF".\n2. Ouvrez votre Google Drive sur votre téléphone ou PC et glissez-déposez le fichier PDF téléchargé.');
         printOrExportPDF(true);
     } else if (actionType === 'print') {
-        printOrExportPDF(false); // Print mode
+        printOrExportPDF(false);
     }
 }
 
@@ -458,11 +460,14 @@ function getPeriodFilteredSessions() {
         start.setHours(0,0,0,0);
         end = eInput ? new Date(eInput) : new Date();
         end.setHours(23,59,59,999);
-        label = `Du ${formatDate(start)} au ${formatDate(end)}`;
+        label = `Du ${formatDateNumeric(start)} au ${formatDateNumeric(end)}`;
     }
 
-    document.getElementById('kpi-period-label').textContent = label;
-    document.getElementById('print-period-title').textContent = `Période : ${label}`;
+    currentPeriodStart = start;
+    currentPeriodEnd = end;
+
+    const periodLabelEl = document.getElementById('kpi-period-label');
+    if (periodLabelEl) periodLabelEl.textContent = label;
 
     return processedSessions.filter(s => {
         const d = new Date(s.rawDate);
@@ -695,52 +700,57 @@ function updateKPIs() {
     const todayStatusEl = document.getElementById('kpi-today-status');
 
     if (isCurrentlyPresent) {
-        stateBadge.textContent = 'Statut : Présent(e) 🟢';
-        stateBadge.className = 'text-xs uppercase tracking-wider bg-emerald-500/30 text-emerald-100 px-3 py-1 rounded-full font-medium';
-        actionTitle.textContent = 'Vous êtes actuellement sur site';
-        todayStatusEl.textContent = 'Statut : Présent(e)';
-        todayStatusEl.className = 'text-xs text-emerald-600 font-semibold mt-1';
+        if (stateBadge) {
+            stateBadge.textContent = 'Statut : Présent(e) 🟢';
+            stateBadge.className = 'text-xs uppercase tracking-wider bg-emerald-500/30 text-emerald-100 px-3 py-1 rounded-full font-medium';
+        }
+        if (actionTitle) actionTitle.textContent = 'Vous êtes actuellement sur site';
+        if (todayStatusEl) {
+            todayStatusEl.textContent = 'Statut : Présent(e)';
+            todayStatusEl.className = 'text-xs text-emerald-600 font-semibold mt-1';
+        }
     } else {
-        stateBadge.textContent = 'Statut : Absent(e) 🔴';
-        stateBadge.className = 'text-xs uppercase tracking-wider bg-rose-500/30 text-rose-100 px-3 py-1 rounded-full font-medium';
-        actionTitle.textContent = 'Pointage Rapide';
-        todayStatusEl.textContent = 'Statut : Absent(e)';
-        todayStatusEl.className = 'text-xs text-slate-500 mt-1';
+        if (stateBadge) {
+            stateBadge.textContent = 'Statut : Absent(e) 🔴';
+            stateBadge.className = 'text-xs uppercase tracking-wider bg-rose-500/30 text-rose-100 px-3 py-1 rounded-full font-medium';
+        }
+        if (actionTitle) actionTitle.textContent = 'Pointage Rapide';
+        if (todayStatusEl) {
+            todayStatusEl.textContent = 'Statut : Absent(e)';
+            todayStatusEl.className = 'text-xs text-slate-500 mt-1';
+        }
     }
 
-    document.getElementById('kpi-today').textContent = formatHoursMinutes(todayMinutes);
-    document.getElementById('kpi-period-total').textContent = formatHoursMinutes(periodMinutes);
-    document.getElementById('print-total-hours').textContent = formatHoursMinutes(periodMinutes);
+    const kpiToday = document.getElementById('kpi-today');
+    if (kpiToday) kpiToday.textContent = formatHoursMinutes(todayMinutes);
 
-    // Overtime vs 35h
+    const kpiPeriodTotal = document.getElementById('kpi-period-total');
+    if (kpiPeriodTotal) kpiPeriodTotal.textContent = formatHoursMinutes(periodMinutes);
+
     const targetMinutes = 35 * 60;
     const overtimeMinutes = periodMinutes - targetMinutes;
     const overtimeEl = document.getElementById('kpi-overtime');
-    if (overtimeMinutes >= 0) {
-        overtimeEl.textContent = '+' + formatHoursMinutes(overtimeMinutes);
-        overtimeEl.className = 'text-2xl font-bold text-emerald-600 mt-1';
-    } else {
-        overtimeEl.textContent = '-' + formatHoursMinutes(Math.abs(overtimeMinutes));
-        overtimeEl.className = 'text-2xl font-bold text-rose-600 mt-1';
+    if (overtimeEl) {
+        if (overtimeMinutes >= 0) {
+            overtimeEl.textContent = '+' + formatHoursMinutes(overtimeMinutes);
+            overtimeEl.className = 'text-2xl font-bold text-emerald-600 mt-1';
+        } else {
+            overtimeEl.textContent = '-' + formatHoursMinutes(Math.abs(overtimeMinutes));
+            overtimeEl.className = 'text-2xl font-bold text-rose-600 mt-1';
+        }
     }
 
     if (lastEvent) {
-        document.getElementById('kpi-last').textContent = (lastEvent.event || '').toUpperCase();
-        document.getElementById('kpi-last-place').textContent = `${lastEvent.place || 'Bureau'} (${formatTime(lastEvent.time)})`;
-    }
-
-    let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
-    const found = profiles.find(p => p.email === auth.email);
-    if (found) {
-        document.getElementById('print-user-name').textContent = found.username || found.email;
-        document.getElementById('print-user-email').textContent = found.email;
-        document.getElementById('print-employer-name').textContent = found.employer || 'Mon Employeur';
-        document.getElementById('print-employer-address').textContent = found.address || '-';
+        const kpiLast = document.getElementById('kpi-last');
+        const kpiLastPlace = document.getElementById('kpi-last-place');
+        if (kpiLast) kpiLast.textContent = (lastEvent.event || '').toUpperCase();
+        if (kpiLastPlace) kpiLastPlace.textContent = `${lastEvent.place || 'Bureau'} (${formatTime(lastEvent.time)})`;
     }
 }
 
 function updateTable(sessions) {
     const tbody = document.getElementById('sessions-table-body');
+    if (!tbody) return;
     if (sessions.length === 0) {
         tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400">Aucun pointage trouvé pour cette période.</td></tr>`;
         return;
@@ -837,8 +847,11 @@ function printOrExportPDF(downloadMode) {
     const userEmail = found.email || '-';
     const employerName = found.employer || 'Mon Employeur';
     const employerAddress = found.address || '-';
-    const periodLabel = document.getElementById('kpi-period-label').textContent;
-    const totalHours = document.getElementById('kpi-period-total').textContent;
+
+    const startStr = currentPeriodStart ? formatDateNumeric(currentPeriodStart) : '-';
+    const endStr = currentPeriodEnd ? formatDateNumeric(currentPeriodEnd) : '-';
+    const periodSummary = `Période du ${startStr} au ${endStr}`;
+    const totalHours = formatHoursMinutes(filteredSessions.reduce((acc, s) => acc + s.durationMinutes, 0));
 
     let rowsHtml = filteredSessions.map(s => `
         <tr>
@@ -858,7 +871,7 @@ function printOrExportPDF(downloadMode) {
             <style>
                 body { font-family: Arial, sans-serif; padding: 20px; color: #1e293b; }
                 h1 { text-align: center; font-size: 18px; margin-bottom: 5px; }
-                .period { text-align: center; font-size: 13px; color: #64748b; margin-bottom: 20px; }
+                .period { text-align: center; font-size: 14px; font-weight: bold; color: #4f46e5; margin-bottom: 20px; }
                 .grid { display: flex; justify-content: space-between; margin-bottom: 20px; background: #f8fafc; padding: 15px; border-radius: 8px; font-size: 12px; }
                 .total { font-size: 14px; font-weight: bold; margin-bottom: 15px; }
                 table { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 30px; }
@@ -870,7 +883,7 @@ function printOrExportPDF(downloadMode) {
         </head>
         <body>
             <h1>RAPPORT DE TEMPS DE PRÉSENCE</h1>
-            <div class="period">Période : ${periodLabel}</div>
+            <div class="period">${periodSummary}</div>
             <div class="grid">
                 <div>
                     <strong>SALARIÉ (UTILISATEUR) :</strong><br>
@@ -907,12 +920,11 @@ function printOrExportPDF(downloadMode) {
     `;
 
     if (downloadMode) {
-        // Create a Blob and trigger file download
         const blob = new Blob([htmlContent], { type: 'text/html' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `Rapport_Presence_${userName.replace(/\s+/g, '_')}.html`;
+        a.download = `Rapport_Presence_${userName.replace(/\s+/g, '_')}_${startStr.replace(/\//g, '-')}_au_${endStr.replace(/\//g, '-')}.html`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -933,7 +945,8 @@ function printOrExportPDF(downloadMode) {
 }
 
 function updateWeeklyChart() {
-    const ctx = document.getElementById('weeklyChart').getContext('2d');
+    const ctx = document.getElementById('weeklyChart');
+    if (!ctx) return;
     const dayLabels = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
     const dailyHours = [0, 0, 0, 0, 0, 0, 0];
 
@@ -947,7 +960,7 @@ function updateWeeklyChart() {
         weeklyChartInstance.destroy();
     }
 
-    weeklyChartInstance = new Chart(ctx, {
+    weeklyChartInstance = new Chart(ctx.getContext('2d'), {
         type: 'bar',
         data: {
             labels: dayLabels,
@@ -1007,6 +1020,11 @@ function formatDateTimeLocalDisplay(isoString) {
 function formatDate(dateObj) {
     const d = new Date(dateObj);
     return d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function formatDateNumeric(dateObj) {
+    const d = new Date(dateObj);
+    return d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
 function toDatetimeLocalString(date) {
