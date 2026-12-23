@@ -14,11 +14,13 @@
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#4f46e5">
     <style>
+        #printable-report { display: none; }
         @media print {
-            body * { visibility: hidden; }
-            #printable-report, #printable-report * { visibility: visible; }
-            #printable-report { position: absolute; left: 0; top: 0; width: 100%; background: white; padding: 20px; }
-            .no-print { display: none !important; }
+            body * { visibility: hidden; display: none !important; }
+            #printable-report { display: block !important; position: absolute; left: 0; top: 0; width: 100%; background: white; padding: 20px; z-index: 9999; }
+            #printable-report * { visibility: visible; }
+            #printable-report table { width: 100%; border-collapse: collapse; }
+            #printable-report th, #printable-report td { border: 1px solid #cbd5e1; padding: 6px; text-align: left; }
         }
     </style>
 </head>
@@ -131,7 +133,7 @@ function doPost(e) { return doGet(e); }</pre>
     <div id="accounts-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
         <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full overflow-hidden flex flex-col">
             <div class="p-5 bg-indigo-600 text-white flex justify-between items-center">
-                <h3 class="font-bold text-lg flex items-center gap-2"><i class="fa-solid fa-users-gear"></i> Gestion des comptes & Paramètres PDF</h3>
+                <h3 class="font-bold text-lg flex items-center gap-2"><i class="fa-solid fa-users-gear"></i> Gestion des comptes & Options PDF</h3>
                 <button onclick="closeAccountsModal()" class="text-indigo-200 hover:text-white text-lg font-bold"><i class="fa-solid fa-xmark"></i></button>
             </div>
 
@@ -143,6 +145,7 @@ function doPost(e) { return doGet(e); }</pre>
                     </div>
                 </div>
 
+                <!-- Edit Profile & PDF Company Details Form -->
                 <div id="edit-profile-section" class="hidden bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
                     <h4 class="font-bold text-indigo-900 text-xs uppercase tracking-wider" id="edit-form-title"><i class="fa-solid fa-pen-to-square"></i> Modifier le compte</h4>
                     <form onsubmit="handleEditProfile(event)" class="space-y-3 text-xs">
@@ -162,7 +165,7 @@ function doPost(e) { return doGet(e); }</pre>
                         </div>
 
                         <hr class="border-slate-200 my-2">
-                        <h5 class="font-bold text-indigo-900 uppercase tracking-wider"><i class="fa-solid fa-file-invoice"></i> Informations pour l'en-tête du PDF</h5>
+                        <h5 class="font-bold text-indigo-900 uppercase tracking-wider"><i class="fa-solid fa-file-invoice"></i> En-tête du PDF & Pauses</h5>
 
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             <div>
@@ -177,6 +180,21 @@ function doPost(e) { return doGet(e); }</pre>
                         <div>
                             <label class="block font-semibold text-slate-600 mb-1">Adresse de l'employeur / Salarié</label>
                             <input type="text" id="edit-address" placeholder="Ex: 12 rue de la Paix, 75001 Paris" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-none">
+                        </div>
+
+                        <!-- Lunch Break Options -->
+                        <div class="bg-indigo-50 p-3 rounded-lg border border-indigo-100 space-y-2 mt-2">
+                            <div class="flex items-center justify-between">
+                                <label class="font-bold text-indigo-950 flex items-center gap-1.5 cursor-pointer">
+                                    <input type="checkbox" id="edit-lunch-enabled" onchange="toggleLunchInputs(this)" class="rounded text-indigo-600 focus:ring-indigo-500">
+                                    Activer la pause déjeuner automatique
+                                </label>
+                            </div>
+                            <div id="lunch-duration-box" class="hidden">
+                                <label class="block font-semibold text-slate-600 mb-1">Durée de la pause déjeuner (en minutes)</label>
+                                <input type="number" id="edit-lunch-duration" value="45" min="10" max="120" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-none">
+                                <p class="text-[10px] text-slate-500 mt-1">Sera déduite chaque jour si vous travaillez en continu sur le midi (12h-14h) sans sortie enregistrée.</p>
+                            </div>
                         </div>
 
                         <div class="flex gap-2 pt-2">
@@ -409,13 +427,13 @@ function doPost(e) { return doGet(e); }</pre>
                 </div>
             </div>
 
-            <!-- Printable Report Container (Hidden on screen, shown when printing) -->
-            <div id="printable-report" class="hidden">
+            <!-- Printable Report Container (Visible only when printing) -->
+            <div id="printable-report">
                 <div class="text-center border-b pb-4 mb-4">
                     <h1 class="text-xl font-bold">RAPPORT DE TEMPS DE PRÉSENCE</h1>
                     <p class="text-sm text-slate-600" id="print-period-title">Période : -</p>
                 </div>
-                <div class="grid grid-cols-2 gap-4 mb-6 text-xs bg-slate-50 p-4 rounded-lg">
+                <div class="grid grid-cols-2 gap-4 mb-6 text-xs bg-slate-50 p-4 rounded-lg" style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
                     <div>
                         <p class="font-bold text-slate-700">SALARIÉ (UTILISATEUR) :</p>
                         <p id="print-user-name">-</p>
@@ -430,28 +448,28 @@ function doPost(e) { return doGet(e); }</pre>
                 <div class="mb-4">
                     <p class="text-sm font-bold">Total heures travaillées sur la période : <span id="print-total-hours" class="text-indigo-600">0h 00m</span></p>
                 </div>
-                <table class="w-full text-left text-xs border-collapse border border-slate-300 mb-8">
+                <table class="w-full text-left text-xs border-collapse border border-slate-300 mb-8" style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
                     <thead>
                         <tr class="bg-slate-100 text-slate-700">
-                            <th class="border border-slate-300 p-2">Date</th>
-                            <th class="border border-slate-300 p-2">Lieu</th>
-                            <th class="border border-slate-300 p-2">Arrivée</th>
-                            <th class="border border-slate-300 p-2">Départ</th>
-                            <th class="border border-slate-300 p-2">Durée</th>
+                            <th class="border border-slate-300 p-2" style="border: 1px solid #cbd5e1; padding: 8px;">Date</th>
+                            <th class="border border-slate-300 p-2" style="border: 1px solid #cbd5e1; padding: 8px;">Lieu</th>
+                            <th class="border border-slate-300 p-2" style="border: 1px solid #cbd5e1; padding: 8px;">Arrivée</th>
+                            <th class="border border-slate-300 p-2" style="border: 1px solid #cbd5e1; padding: 8px;">Départ</th>
+                            <th class="border border-slate-300 p-2" style="border: 1px solid #cbd5e1; padding: 8px;">Durée</th>
                         </tr>
                     </thead>
                     <tbody id="print-table-body">
                         <!-- Populated dynamically -->
                     </tbody>
                 </table>
-                <div class="grid grid-cols-2 gap-8 text-xs pt-8">
-                    <div class="border-t pt-2">
+                <div class="grid grid-cols-2 gap-8 text-xs pt-8" style="display: grid; grid-template-columns: 1fr 1fr; gap: 32px; padding-top: 30px;">
+                    <div class="border-t pt-2" style="border-top: 1px solid #cbd5e1; padding-top: 8px;">
                         <p class="font-bold">Signature du Salarié :</p>
-                        <div class="h-16"></div>
+                        <div class="h-20" style="height: 80px;"></div>
                     </div>
-                    <div class="border-t pt-2">
+                    <div class="border-t pt-2" style="border-top: 1px solid #cbd5e1; padding-top: 8px;">
                         <p class="font-bold">Signature de l'Employeur :</p>
-                        <div class="h-16"></div>
+                        <div class="h-20" style="height: 80px;"></div>
                     </div>
                 </div>
             </div>
@@ -542,7 +560,7 @@ function doPost(e) { return doGet(e); }</pre>
         </div>
     </div>
 
-    <!-- Application Script with Cache Buster v18 -->
-    <script src="app.js?v=18"></script>
+    <!-- Application Script with Cache Buster v19 -->
+    <script src="app.js?v=19"></script>
 </body>
 </html>

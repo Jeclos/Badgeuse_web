@@ -1,4 +1,4 @@
-// Badgeuse Web App with Advanced Statistics, Periods, PDF Export & Session Editing
+// Badgeuse Web App with Unified Report, Lunch Break Deduction & Advanced Stats
 
 let auth = {
     email: localStorage.getItem('badgeuse_email') || '',
@@ -49,6 +49,15 @@ function closeAccountsModal() {
     document.getElementById('accounts-modal').classList.add('hidden');
 }
 
+function toggleLunchInputs(checkbox) {
+    const box = document.getElementById('lunch-duration-box');
+    if (checkbox.checked) {
+        box.classList.remove('hidden');
+    } else {
+        box.classList.add('hidden');
+    }
+}
+
 function loadProfileDetailsIntoForm() {
     let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
     const found = profiles.find(p => p.email === auth.email);
@@ -60,6 +69,10 @@ function loadProfileDetailsIntoForm() {
         document.getElementById('edit-username').value = found.username || '';
         document.getElementById('edit-employer').value = found.employer || '';
         document.getElementById('edit-address').value = found.address || '';
+        document.getElementById('edit-lunch-enabled').checked = found.lunchEnabled || false;
+        document.getElementById('edit-lunch-duration').value = found.lunchDuration || 45;
+        toggleLunchInputs(document.getElementById('edit-lunch-enabled'));
+
         document.getElementById('edit-form-title').innerHTML = `<i class="fa-solid fa-pen-to-square"></i> Compte & PDF : ${found.email}`;
         document.getElementById('edit-profile-section').classList.remove('hidden');
     }
@@ -107,6 +120,10 @@ function startEditProfile(email) {
         document.getElementById('edit-username').value = found.username || '';
         document.getElementById('edit-employer').value = found.employer || '';
         document.getElementById('edit-address').value = found.address || '';
+        document.getElementById('edit-lunch-enabled').checked = found.lunchEnabled || false;
+        document.getElementById('edit-lunch-duration').value = found.lunchDuration || 45;
+        toggleLunchInputs(document.getElementById('edit-lunch-enabled'));
+
         document.getElementById('edit-form-title').innerHTML = `<i class="fa-solid fa-pen-to-square"></i> Modifier : ${email}`;
         document.getElementById('edit-profile-section').classList.remove('hidden');
     }
@@ -124,6 +141,8 @@ function handleEditProfile(event) {
     const username = document.getElementById('edit-username').value.trim();
     const employer = document.getElementById('edit-employer').value.trim();
     const address = document.getElementById('edit-address').value.trim();
+    const lunchEnabled = document.getElementById('edit-lunch-enabled').checked;
+    const lunchDuration = parseInt(document.getElementById('edit-lunch-duration').value) || 45;
 
     if (!newEmail || !newToken || !newUrl) {
         alert('Veuillez remplir les champs obligatoires.');
@@ -132,7 +151,7 @@ function handleEditProfile(event) {
 
     let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
     profiles = profiles.filter(p => p.email !== editingEmail);
-    profiles.push({ email: newEmail, token: newToken, url: newUrl, username, employer, address });
+    profiles.push({ email: newEmail, token: newToken, url: newUrl, username, employer, address, lunchEnabled, lunchDuration });
     localStorage.setItem('badgeuse_profiles', JSON.stringify(profiles));
 
     auth.email = newEmail;
@@ -268,7 +287,7 @@ function handleWizardLogin(event) {
     if (existingIndex >= 0) {
         profiles[existingIndex] = { ...profiles[existingIndex], email, token, url };
     } else {
-        profiles.push({ email, token, url, username: email, employer: 'Mon Employeur', address: '' });
+        profiles.push({ email, token, url, username: email, employer: 'Mon Employeur', address: '', lunchEnabled: false, lunchDuration: 45 });
     }
     localStorage.setItem('badgeuse_profiles', JSON.stringify(profiles));
 
@@ -446,11 +465,6 @@ async function refreshData() {
         }
 
         rawEvents = (data || []).sort((a, b) => new Date(a.time) - new Date(b.time));
-
-        // Merge with local overrides if any
-        let localOverrides = JSON.parse(localStorage.getItem(`badgeuse_edits_${auth.email}`)) || [];
-        // Apply local overrides or additions
-
         updateWorkplacesDropdown();
         processEvents();
     } catch (error) {
@@ -488,6 +502,12 @@ function processEvents() {
     processedSessions = [];
     let currentEntry = null;
 
+    // Get lunch break settings for current profile
+    let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
+    const currentProfile = profiles.find(p => p.email === auth.email) || {};
+    const lunchEnabled = currentProfile.lunchEnabled || false;
+    const lunchMinutes = parseInt(currentProfile.lunchDuration) || 45;
+
     rawEvents.forEach((ev, idx) => {
         if (!ev.time) return;
         const evTime = new Date(ev.time);
@@ -511,8 +531,40 @@ function processEvents() {
             if (currentEntry) {
                 const entryTime = new Date(currentEntry.time);
                 const exitTime = evTime;
-                const diffMs = exitTime - entryTime;
-                const durationMinutes = diffMs > 0 ? Math.floor(diffMs / 60000) : 0;
+                let diffMs = exitTime - entryTime;
+                let durationMinutes = diffMs > 0 ? Math.floor(diffMs / 60000) : 0;
+
+                // Lunch break automatic deduction check
+                if (lunchEnabled && durationMinutes > 0) {
+                    const entryDate = new Date(currentEntry.time);
+                    const exitDate = evTime;
+
+                    // Check if session spans across midday (e.g. entry before 12:30 and exit after 13:30)
+                    const midStart = new Date(entryDate);
+                    midStart.setHours(12, 0, 0, 0);
+                    const midEnd = new Date(entryDate);
+                    midEnd.setHours(14, 0, 0, 0);
+
+                    if (entryDate.getTime() <= (midStart.getTime() + 30*60000) && exitDate.getTime() >= (midEnd.getTime() - 30*60000)) {
+                        // Check if there was a "sortie" recorded between 12:00 and 14:00 on this day
+                        let leftDuringLunch = false;
+                        rawEvents.forEach(otherEv => {
+                            if (otherEv !== currentEntry && otherEv !== ev) {
+                                const oTime = new Date(otherEv.time);
+                                const oType = (otherEv.event || '').toLowerCase().trim();
+                                if (oTime.toDateString() === entryDate.toDateString() &&
+                                    (oType.includes('sortie') || oType.includes('out') || oType.includes('départ')) &&
+                                    oTime.getHours() >= 12 && oTime.getHours() < 14) {
+                                    leftDuringLunch = true;
+                                }
+                            }
+                        });
+
+                        if (!leftDuringLunch) {
+                            durationMinutes = Math.max(0, durationMinutes - lunchMinutes);
+                        }
+                    }
+                }
 
                 processedSessions.push({
                     index: processedSessions.length,
@@ -631,7 +683,7 @@ function updateKPIs() {
     document.getElementById('kpi-period-total').textContent = formatHoursMinutes(periodMinutes);
     document.getElementById('print-total-hours').textContent = formatHoursMinutes(periodMinutes);
 
-    // Overtime vs 35h (assuming standard weekly target)
+    // Overtime vs 35h
     const targetMinutes = 35 * 60;
     const overtimeMinutes = periodMinutes - targetMinutes;
     const overtimeEl = document.getElementById('kpi-overtime');
@@ -699,11 +751,11 @@ function updatePrintTable(sessions) {
 
     tbody.innerHTML = sessions.map(s => `
         <tr>
-            <td class="border border-slate-300 p-2">${s.date}</td>
-            <td class="border border-slate-300 p-2">${s.place}</td>
-            <td class="border border-slate-300 p-2">${s.entryTime ? formatTime(s.entryTime) : '-'}</td>
-            <td class="border border-slate-300 p-2">${s.exitTime ? formatTime(s.exitTime) : '-'}</td>
-            <td class="border border-slate-300 p-2 font-bold">${formatHoursMinutes(s.durationMinutes)}</td>
+            <td style="border: 1px solid #cbd5e1; padding: 6px;">${s.date}</td>
+            <td style="border: 1px solid #cbd5e1; padding: 6px;">${s.place}</td>
+            <td style="border: 1px solid #cbd5e1; padding: 6px;">${s.entryTime ? formatTime(s.entryTime) : '-'}</td>
+            <td style="border: 1px solid #cbd5e1; padding: 6px;">${s.exitTime ? formatTime(s.exitTime) : '-'}</td>
+            <td style="border: 1px solid #cbd5e1; padding: 6px; font-weight: bold;">${formatHoursMinutes(s.durationMinutes)}</td>
         </tr>
     `).join('');
 }
@@ -760,7 +812,6 @@ function deleteSessionItem(index) {
             entryTime: null,
             exitTime: null
         };
-        // Mark duration 0
         let s = processedSessions.find(item => item.index === index);
         if (s) s.durationMinutes = 0;
 
@@ -775,8 +826,6 @@ function printOrExportPDF() {
 
 function updateWeeklyChart() {
     const ctx = document.getElementById('weeklyChart').getContext('2d');
-
-    // Group filtered sessions by day of week or date
     const dayLabels = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
     const dailyHours = [0, 0, 0, 0, 0, 0, 0];
 
