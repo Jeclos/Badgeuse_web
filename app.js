@@ -1,4 +1,4 @@
-// Badgeuse Web App with Direct Google Sheet Row Updates & Native PDF Print
+// Badgeuse Web App with Separated Save (PDF) and Print Actions, Cloud-Synced Edits & Advanced Stats
 
 let auth = {
     email: localStorage.getItem('badgeuse_email') || '',
@@ -61,13 +61,199 @@ function closeExportModal() {
 
 async function executeExportAction(actionType) {
     closeExportModal();
-    if (actionType === 'download-pdf') {
-        printOrExportPDF();
-    } else if (actionType === 'google-drive') {
-        await shareReportFile();
+    if (actionType === 'save-pdf') {
+        await generateAndSavePDF();
     } else if (actionType === 'print') {
-        printOrExportPDF();
+        printReportDirectly();
     }
+}
+
+// Generate True PDF using jsPDF
+async function generateAndSavePDF() {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+
+    let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
+    const found = profiles.find(p => p.email === auth.email) || {};
+    const userName = found.username || found.email || '-';
+    const userEmail = found.email || '-';
+    const employerName = found.employer || 'Mon Employeur';
+    const employerAddress = found.address || '-';
+
+    const startStr = currentPeriodStart ? formatDateNumeric(currentPeriodStart) : '-';
+    const endStr = currentPeriodEnd ? formatDateNumeric(currentPeriodEnd) : '-';
+    const periodSummary = `Période du ${startStr} au ${endStr}`;
+    const totalHours = formatHoursMinutes(filteredSessions.reduce((acc, s) => acc + s.durationMinutes, 0));
+
+    // Title
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(16);
+    doc.text("RAPPORT DE TEMPS DE PRÉSENCE", 105, 20, { align: "center" });
+
+    doc.setFontSize(12);
+    doc.setTextColor(79, 70, 229);
+    doc.text(periodSummary, 105, 28, { align: "center" });
+
+    // Info Box
+    doc.setFontSize(10);
+    doc.setTextColor(30, 41, 59);
+    doc.setFillColor(248, 250, 252);
+    doc.roundedRect(14, 35, 182, 25, 3, 3, "F");
+
+    doc.setFont("helvetica", "bold");
+    doc.text("SALARIÉ :", 18, 43);
+    doc.setFont("helvetica", "normal");
+    doc.text(`${userName} (${userEmail})`, 45, 43);
+
+    doc.setFont("helvetica", "bold");
+    doc.text("EMPLOYEUR :", 18, 51);
+    doc.setFont("helvetica", "normal");
+    doc.text(`${employerName} - ${employerAddress}`, 45, 51);
+
+    doc.setFont("helvetica", "bold");
+    doc.text(`Total heures travaillées : ${totalHours}`, 14, 68);
+
+    // Table Header
+    let y = 76;
+    doc.setFillColor(241, 245, 249);
+    doc.rect(14, y, 182, 8, "F");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9);
+    doc.text("Date", 18, y + 6);
+    doc.text("Lieu", 55, y + 6);
+    doc.text("Arrivée", 105, y + 6);
+    doc.text("Départ", 135, y + 6);
+    doc.text("Durée", 170, y + 6);
+
+    y += 10;
+    doc.setFont("helvetica", "normal");
+
+    filteredSessions.forEach(s => {
+        if (y > 270) {
+            doc.addPage();
+            y = 20;
+        }
+        doc.text(s.date, 18, y);
+        doc.text(s.place, 55, y);
+        doc.text(s.entryTime ? formatTime(s.entryTime) : '-', 105, y);
+        doc.text(s.exitTime ? formatTime(s.exitTime) : '-', 135, y);
+        doc.setFont("helvetica", "bold");
+        doc.text(formatHoursMinutes(s.durationMinutes), 170, y);
+        doc.setFont("helvetica", "normal");
+        y += 8;
+    });
+
+    // Signatures
+    if (y > 240) doc.addPage();
+    y += 20;
+    doc.setFont("helvetica", "bold");
+    doc.text("Signature du Salarié :", 14, y);
+    doc.text("Signature de l'Employeur :", 110, y);
+    doc.rect(14, y + 5, 80, 25);
+    doc.rect(110, y + 5, 80, 25);
+
+    const pdfBlob = doc.output("blob");
+    const fileName = `Rapport_Presence_${userName.replace(/\s+/g, '_')}_${startStr.replace(/\//g, '-')}_au_${endStr.replace(/\//g, '-')}.pdf`;
+    const pdfFile = new File([pdfBlob], fileName, { type: "application/pdf" });
+
+    // Smartphone: Use native share menu (Drive, WhatsApp, Files, etc.)
+    if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+        try {
+            await navigator.share({
+                files: [pdfFile],
+                title: 'Rapport de Présence',
+                text: `Rapport de temps de présence (${periodSummary})`
+            });
+            return;
+        } catch (err) {
+            if (err.name !== 'AbortError') console.error('Partage annulé ou erreur:', err);
+        }
+    }
+
+    // Computer / Fallback: Direct local download
+    doc.save(fileName);
+}
+
+// Pure Print Function
+function printReportDirectly() {
+    let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
+    const found = profiles.find(p => p.email === auth.email) || {};
+    const userName = found.username || found.email || '-';
+    const userEmail = found.email || '-';
+    const employerName = found.employer || 'Mon Employeur';
+    const employerAddress = found.address || '-';
+
+    const startStr = currentPeriodStart ? formatDateNumeric(currentPeriodStart) : '-';
+    const endStr = currentPeriodEnd ? formatDateNumeric(currentPeriodEnd) : '-';
+    const periodSummary = `Période du ${startStr} au ${endStr}`;
+    const totalHours = formatHoursMinutes(filteredSessions.reduce((acc, s) => acc + s.durationMinutes, 0));
+
+    let rowsHtml = filteredSessions.map(s => `
+        <tr>
+            <td style="border: 1px solid #cbd5e1; padding: 6px;">${s.date}</td>
+            <td style="border: 1px solid #cbd5e1; padding: 6px;">${s.place}</td>
+            <td style="border: 1px solid #cbd5e1; padding: 6px;">${s.entryTime ? formatTime(s.entryTime) : '-'}</td>
+            <td style="border: 1px solid #cbd5e1; padding: 6px;">${s.exitTime ? formatTime(s.exitTime) : '-'}</td>
+            <td style="border: 1px solid #cbd5e1; padding: 6px; font-weight: bold;">${formatHoursMinutes(s.durationMinutes)}</td>
+        </tr>
+    `).join('');
+
+    const htmlContent = `
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <title>Impression - ${userName}</title>
+            <style>
+                body { font-family: Arial, sans-serif; padding: 20px; color: #1e293b; }
+                h1 { text-align: center; font-size: 18px; margin-bottom: 5px; }
+                .period { text-align: center; font-size: 14px; font-weight: bold; color: #4f46e5; margin-bottom: 20px; }
+                .grid { display: flex; justify-content: space-between; margin-bottom: 20px; background: #f8fafc; padding: 15px; border-radius: 8px; font-size: 12px; }
+                .total { font-size: 14px; font-weight: bold; margin-bottom: 15px; }
+                table { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 30px; }
+                th { background: #f1f5f9; border: 1px solid #cbd5e1; padding: 8px; text-align: left; }
+                td { border: 1px solid #cbd5e1; padding: 6px; }
+                .signatures { display: flex; justify-content: space-between; margin-top: 40px; font-size: 12px; }
+                .sig-box { width: 40%; border-top: 1px solid #1e293b; padding-top: 5px; height: 80px; }
+                @media print { body { padding: 0; } }
+            </style>
+        </head>
+        <body>
+            <h1>RAPPORT DE TEMPS DE PRÉSENCE</h1>
+            <div class="period">${periodSummary}</div>
+            <div class="grid">
+                <div>
+                    <strong>SALARIÉ :</strong><br>${userName}<br>${userEmail}
+                </div>
+                <div>
+                    <strong>EMPLOYEUR :</strong><br>${employerName}<br>${employerAddress}
+                </div>
+            </div>
+            <div class="total">Total heures : <span style="color: #4f46e5;">${totalHours}</span></div>
+            <table>
+                <thead>
+                    <tr><th>Date</th><th>Lieu</th><th>Arrivée</th><th>Départ</th><th>Durée</th></tr>
+                </thead>
+                <tbody>${rowsHtml}</tbody>
+            </table>
+            <div class="signatures">
+                <div class="sig-box">Signature du Salarié :</div>
+                <div class="sig-box">Signature de l'Employeur :</div>
+            </div>
+            <script>
+                window.onload = function() { setTimeout(function() { window.print(); }, 300); };
+            </script>
+        </body>
+        </html>
+    `;
+
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+        alert('Veuillez autoriser les fenêtres pop-up.');
+        return;
+    }
+    printWindow.document.write(htmlContent);
+    printWindow.document.close();
+    printWindow.focus();
 }
 
 function toggleLunchInputs(checkbox) {
@@ -829,21 +1015,19 @@ async function saveSessionEdit() {
     }
 
     try {
-        // Update entry event in Google Sheet if exists and entryTime changed
         if (s.entryEvent && s.entryEvent.rowIndex && entryTime) {
             const entryISO = new Date(entryTime).toISOString();
             const url = `${auth.url}?token=${encodeURIComponent(auth.token)}&action=update_event&rowIndex=${s.entryEvent.rowIndex}&time=${encodeURIComponent(entryISO)}&event=entree&place=${encodeURIComponent(place)}`;
             await fetch(url);
         }
 
-        // Update exit event in Google Sheet if exists and exitTime changed
         if (s.exitEvent && s.exitEvent.rowIndex && exitTime) {
             const exitISO = new Date(exitTime).toISOString();
             const url = `${auth.url}?token=${encodeURIComponent(auth.token)}&action=update_event&rowIndex=${s.exitEvent.rowIndex}&time=${encodeURIComponent(exitISO)}&event=sortie&place=${encodeURIComponent(place)}`;
             await fetch(url);
         }
 
-        alert('Modification enregistrée directement dans le Google Sheet !');
+        alert('Modification enregistrée dans le Google Sheet !');
         refreshData();
     } catch (err) {
         console.error('Erreur lors de la modification dans le Google Sheet :', err);
@@ -880,109 +1064,7 @@ async function deleteSessionItem(index) {
     }
 }
 
-async function printOrExportPDF() {
-    let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
-    const found = profiles.find(p => p.email === auth.email) || {};
-    const userName = found.username || found.email || '-';
-    const userEmail = found.email || '-';
-    const employerName = found.employer || 'Mon Employeur';
-    const employerAddress = found.address || '-';
-
-    const startStr = currentPeriodStart ? formatDateNumeric(currentPeriodStart) : '-';
-    const endStr = currentPeriodEnd ? formatDateNumeric(currentPeriodEnd) : '-';
-    const periodSummary = `Période du ${startStr} au ${endStr}`;
-    const totalHours = formatHoursMinutes(filteredSessions.reduce((acc, s) => acc + s.durationMinutes, 0));
-
-    let rowsHtml = filteredSessions.map(s => `
-        <tr>
-            <td style="border: 1px solid #cbd5e1; padding: 6px;">${s.date}</td>
-            <td style="border: 1px solid #cbd5e1; padding: 6px;">${s.place}</td>
-            <td style="border: 1px solid #cbd5e1; padding: 6px;">${s.entryTime ? formatTime(s.entryTime) : '-'}</td>
-            <td style="border: 1px solid #cbd5e1; padding: 6px;">${s.exitTime ? formatTime(s.exitTime) : '-'}</td>
-            <td style="border: 1px solid #cbd5e1; padding: 6px; font-weight: bold;">${formatHoursMinutes(s.durationMinutes)}</td>
-        </tr>
-    `).join('');
-
-    const htmlContent = `
-        <!DOCTYPE html>
-        <html>
-        <head>
-            <title>Rapport de Temps de Présence - ${userName}</title>
-            <style>
-                body { font-family: Arial, sans-serif; padding: 20px; color: #1e293b; }
-                h1 { text-align: center; font-size: 18px; margin-bottom: 5px; }
-                .period { text-align: center; font-size: 14px; font-weight: bold; color: #4f46e5; margin-bottom: 20px; }
-                .grid { display: flex; justify-content: space-between; margin-bottom: 20px; background: #f8fafc; padding: 15px; border-radius: 8px; font-size: 12px; }
-                .total { font-size: 14px; font-weight: bold; margin-bottom: 15px; }
-                table { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 30px; }
-                th { background: #f1f5f9; border: 1px solid #cbd5e1; padding: 8px; text-align: left; }
-                td { border: 1px solid #cbd5e1; padding: 6px; }
-                .signatures { display: flex; justify-content: space-between; margin-top: 40px; font-size: 12px; }
-                .sig-box { width: 40%; border-top: 1px solid #1e293b; padding-top: 5px; height: 80px; }
-                @media print {
-                    body { padding: 0; }
-                }
-            </style>
-        </head>
-        <body>
-            <h1>RAPPORT DE TEMPS DE PRÉSENCE</h1>
-            <div class="period">${periodSummary}</div>
-            <div class="grid">
-                <div>
-                    <strong>SALARIÉ (UTILISATEUR) :</strong><br>
-                    ${userName}<br>
-                    ${userEmail}
-                </div>
-                <div>
-                    <strong>EMPLOYEUR / SOCIÉTÉ :</strong><br>
-                    ${employerName}<br>
-                    ${employerAddress}
-                </div>
-            </div>
-            <div class="total">Total heures travaillées sur la période : <span style="color: #4f46e5;">${totalHours}</span></div>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Date</th>
-                        <th>Lieu</th>
-                        <th>Arrivée</th>
-                        <th>Départ</th>
-                        <th>Durée</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    ${rowsHtml}
-                </tbody>
-            </table>
-            <div class="signatures">
-                <div class="sig-box">Signature du Salarié :</div>
-                <div class="sig-box">Signature de l'Employeur :</div>
-            </div>
-            <script>
-                window.onload = function() {
-                    setTimeout(function() {
-                        window.print();
-                    }, 300);
-                };
-            </script>
-        </body>
-        </html>
-    `;
-
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
-        alert('Veuillez autoriser les fenêtres pop-up.');
-        return;
-    }
-    printWindow.document.write(htmlContent);
-    printWindow.document.close();
-    printWindow.focus();
-}
-
-async function shareReportFile() {
-    printOrExportPDF();
-}
-
+// Update weekly chart
 function updateWeeklyChart() {
     const ctx = document.getElementById('weeklyChart');
     if (!ctx) return;
