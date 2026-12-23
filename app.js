@@ -1,4 +1,4 @@
-// Badgeuse Web App with Cloud-Synced Edits via Google Sheets, PDF Print & Advanced Stats
+// Badgeuse Web App with Cloud-Synced Edits, Native PDF Print & Advanced Stats
 
 let auth = {
     email: localStorage.getItem('badgeuse_email') || '',
@@ -62,11 +62,12 @@ function closeExportModal() {
 async function executeExportAction(actionType) {
     closeExportModal();
     if (actionType === 'download-pdf') {
-        printOrExportPDF(true);
+        // Direct print-to-PDF dialog for true native PDF generation
+        printOrExportPDF();
     } else if (actionType === 'google-drive') {
         await shareReportFile();
     } else if (actionType === 'print') {
-        printOrExportPDF(false);
+        printOrExportPDF();
     }
 }
 
@@ -522,7 +523,6 @@ async function refreshData() {
             throw new Error(data.error);
         }
 
-        // Support both old array format and new { events, edits } format
         if (Array.isArray(data)) {
             rawEvents = data.sort((a, b) => new Date(a.time) - new Date(b.time));
         } else {
@@ -864,7 +864,6 @@ async function saveSessionEdit() {
     const entryISO = entryTime ? new Date(entryTime).toISOString() : '';
     const exitISO = exitTime ? new Date(exitTime).toISOString() : '';
 
-    // Save locally
     let localEdits = JSON.parse(localStorage.getItem(`badgeuse_edits_${auth.email}`)) || {};
     localEdits[index] = {
         place,
@@ -875,7 +874,6 @@ async function saveSessionEdit() {
 
     closeSessionModal();
 
-    // Sync to Google Sheets Cloud
     if (auth.url && auth.token) {
         try {
             const syncUrl = `${auth.url}?token=${encodeURIComponent(auth.token)}&action=save_edit&index=${index}&place=${encodeURIComponent(place)}&entryTime=${encodeURIComponent(entryISO)}&exitTime=${encodeURIComponent(exitISO)}`;
@@ -901,7 +899,6 @@ async function deleteSessionItem(index) {
 
         localStorage.setItem(`badgeuse_edits_${auth.email}`, JSON.stringify(localEdits));
 
-        // Sync deletion to Google Sheets Cloud
         if (auth.url && auth.token) {
             try {
                 const syncUrl = `${auth.url}?token=${encodeURIComponent(auth.token)}&action=save_edit&index=${index}&place=${encodeURIComponent('Supprimé')}&entryTime=&exitTime=`;
@@ -915,7 +912,8 @@ async function deleteSessionItem(index) {
     }
 }
 
-async function printOrExportPDF(downloadMode) {
+// Direct Native PDF Generation via print window
+function printOrExportPDF(downloadMode) {
     let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
     const found = profiles.find(p => p.email === auth.email) || {};
     const userName = found.username || found.email || '-';
@@ -954,6 +952,10 @@ async function printOrExportPDF(downloadMode) {
                 td { border: 1px solid #cbd5e1; padding: 6px; }
                 .signatures { display: flex; justify-content: space-between; margin-top: 40px; font-size: 12px; }
                 .sig-box { width: 40%; border-top: 1px solid #1e293b; padding-top: 5px; height: 80px; }
+                @media print {
+                    body { padding: 0; }
+                    button { display: none; }
+                }
             </style>
         </head>
         <body>
@@ -990,52 +992,29 @@ async function printOrExportPDF(downloadMode) {
                 <div class="sig-box">Signature du Salarié :</div>
                 <div class="sig-box">Signature de l'Employeur :</div>
             </div>
+            <script>
+                window.onload = function() {
+                    setTimeout(function() {
+                        window.print();
+                    }, 300);
+                };
+            </script>
         </body>
         </html>
     `;
 
-    if (downloadMode) {
-        const blob = new Blob([htmlContent], { type: 'text/html' });
-        const file = new File([blob], `Rapport_Presence_${userName.replace(/\s+/g, '_')}_${startStr.replace(/\//g, '-')}_au_${endStr.replace(/\//g, '-')}.html`, { type: 'text/html' });
-
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-            try {
-                await navigator.share({
-                    files: [file],
-                    title: 'Rapport de Présence',
-                    text: `Rapport de temps de présence (${periodSummary})`
-                });
-                return;
-            } catch (err) {
-                if (err.name !== 'AbortError') console.error('Partage annulé ou erreur:', err);
-            }
-        }
-
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = file.name;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-    } else {
-        const printWindow = window.open('', '_blank');
-        if (!printWindow) {
-            alert('Veuillez autoriser les fenêtres pop-up.');
-            return;
-        }
-        printWindow.document.write(htmlContent);
-        printWindow.document.close();
-        printWindow.focus();
-        setTimeout(() => {
-            printWindow.print();
-        }, 300);
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+        alert('Veuillez autoriser les fenêtres pop-up.');
+        return;
     }
+    printWindow.document.write(htmlContent);
+    printWindow.document.close();
+    printWindow.focus();
 }
 
 async function shareReportFile() {
-    await printOrExportPDF(true);
+    printOrExportPDF(false);
 }
 
 function updateWeeklyChart() {
