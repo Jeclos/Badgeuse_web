@@ -109,33 +109,59 @@ function doPost(e) { return doGet(e); }</pre>
                         <label class="block text-xs font-semibold text-slate-700 mb-1">URL de l'Application Web Apps Script (/exec)</label>
                         <input type="url" id="setup-url" required placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none">
                     </div>
-                    <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-xl shadow-md transition text-sm flex items-center justify-center gap-2">
-                        <i class="fa-solid fa-check"></i> Enregistrer & Accéder
-                    </button>
+                    <div class="flex gap-2">
+                        <button type="submit" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-xl shadow-md transition text-sm flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-check"></i> Enregistrer & Accéder
+                        </button>
+                        <button type="button" onclick="cancelWizard()" class="px-4 py-3 bg-slate-200 hover:bg-slate-300 text-slate-700 font-medium rounded-xl transition text-sm">Annuler</button>
+                    </div>
                 </form>
             </div>
         </div>
     </div>
 
-    <!-- Account Switcher Modal (Opened when clicking "Comptes") -->
+    <!-- Account Switcher & Edit Modal (Opened when clicking "Comptes / Paramètres") -->
     <div id="accounts-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
         <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden flex flex-col">
             <div class="p-5 bg-indigo-600 text-white flex justify-between items-center">
-                <h3 class="font-bold text-lg flex items-center gap-2"><i class="fa-solid fa-users"></i> Gestion des comptes</h3>
+                <h3 class="font-bold text-lg flex items-center gap-2"><i class="fa-solid fa-users-gear"></i> Gestion & Paramètres des comptes</h3>
                 <button onclick="closeAccountsModal()" class="text-indigo-200 hover:text-white text-lg font-bold"><i class="fa-solid fa-xmark"></i></button>
             </div>
 
-            <div class="p-6 space-y-4 text-sm text-slate-700">
+            <div class="p-6 space-y-4 text-sm text-slate-700 max-h-[75vh] overflow-y-auto">
                 <div>
-                    <h4 class="font-bold text-slate-800 mb-2 text-xs uppercase tracking-wider">Comptes enregistrés sur cet appareil</h4>
-                    <div id="modal-profiles-list" class="space-y-2 max-h-48 overflow-y-auto">
+                    <h4 class="font-bold text-slate-800 mb-2 text-xs uppercase tracking-wider">Comptes enregistrés</h4>
+                    <div id="modal-profiles-list" class="space-y-2">
                         <!-- Populated by JS -->
                     </div>
                 </div>
 
+                <!-- Edit Profile Inline Form -->
+                <div id="edit-profile-section" class="hidden bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+                    <h4 class="font-bold text-indigo-900 text-xs uppercase tracking-wider" id="edit-form-title"><i class="fa-solid fa-pen-to-square"></i> Modifier le compte</h4>
+                    <form onsubmit="handleEditProfile(event)" class="space-y-3">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">E-mail</label>
+                            <input type="email" id="edit-email" required class="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Mot de passe secret (TOKEN)</label>
+                            <input type="password" id="edit-token" required class="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">URL Apps Script (/exec)</label>
+                            <input type="url" id="edit-url" required class="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                        </div>
+                        <div class="flex gap-2 pt-1">
+                            <button type="submit" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium py-2 px-3 rounded-lg transition shadow-sm">Enregistrer les modifications</button>
+                            <button type="button" onclick="cancelEditProfile()" class="px-3 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-medium rounded-lg transition">Annuler</button>
+                        </div>
+                    </form>
+                </div>
+
                 <div class="pt-4 border-t border-slate-100 flex flex-col gap-2">
                     <button onclick="openWizardForNewAccount()" class="w-full bg-indigo-50 hover:bg-indigo-100 text-indigo-600 font-medium py-2.5 px-4 rounded-xl transition text-sm flex items-center justify-center gap-2">
-                        <i class="fa-solid fa-plus"></i> Ajouter un nouveau compte / Google Sheet
+                        <i class="fa-solid fa-plus"></i> Créer / Ajouter un nouveau Google Sheet
                     </button>
                 </div>
             </div>
@@ -167,8 +193,8 @@ function doPost(e) { return doGet(e); }</pre>
                     <button onclick="openHelpModal()" class="bg-indigo-700 hover:bg-indigo-800 text-white px-3.5 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 shadow-sm" title="Guide & URLs d'automatisation">
                         <i class="fa-solid fa-book"></i> Guide & URLs
                     </button>
-                    <button onclick="openAccountsModal()" class="bg-indigo-800 hover:bg-indigo-900 text-white px-3.5 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 shadow-sm" title="Changer de compte">
-                        <i class="fa-solid fa-users"></i> Comptes
+                    <button onclick="openAccountsModal()" class="bg-indigo-800 hover:bg-indigo-900 text-white px-3.5 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 shadow-sm" title="Gestion des comptes & Paramètres">
+                        <i class="fa-solid fa-users-gear"></i> Comptes / Paramètres
                     </button>
                 </div>
             </div>
@@ -381,7 +407,7 @@ function doPost(e) { return doGet(e); }</pre>
         </div>
     </div>
 
-    <!-- Application Script with Cache Buster v10 -->
-    <script src="app.js?v=10"></script>
+    <!-- Application Script with Cache Buster v12 -->
+    <script src="app.js?v=12"></script>
 </body>
 </html>

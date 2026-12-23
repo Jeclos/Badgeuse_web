@@ -1,4 +1,4 @@
-// Badgeuse Web App with Multi-Account Profile Switcher & Dedicated Accounts Modal
+// Badgeuse Web App with Multi-Account Profile Switcher & In-place Editing
 
 let auth = {
     email: localStorage.getItem('badgeuse_email') || '',
@@ -9,6 +9,7 @@ let auth = {
 let rawEvents = [];
 let processedSessions = [];
 let weeklyChartInstance = null;
+let editingEmail = null;
 
 document.addEventListener('DOMContentLoaded', () => {
     checkAuthState();
@@ -25,10 +26,8 @@ function checkAuthState() {
         document.getElementById('user-email-display').textContent = auth.email;
         refreshData();
     } else {
-        // If no credentials configured at all, show setup wizard. Otherwise show dashboard with profiles if needed.
         let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
         if (profiles.length > 0) {
-            // Default to first profile if none active
             selectProfile(profiles[0].email);
         } else {
             setupView.classList.remove('hidden');
@@ -39,6 +38,7 @@ function checkAuthState() {
 }
 
 function openAccountsModal() {
+    cancelEditProfile();
     renderModalProfiles();
     document.getElementById('accounts-modal').classList.remove('hidden');
 }
@@ -52,7 +52,7 @@ function renderModalProfiles() {
     let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
 
     if (profiles.length === 0) {
-        list.innerHTML = `<p class="text-xs text-slate-400">Aucun autre compte enregistré.</p>`;
+        list.innerHTML = `<p class="text-xs text-slate-400">Aucun compte enregistré.</p>`;
         return;
     }
 
@@ -69,12 +69,61 @@ function renderModalProfiles() {
                     </div>
                 </div>
                 <div class="flex items-center gap-1.5">
-                    ${!isCurrent ? `<button onclick="selectProfile('${p.email}'); closeAccountsModal();" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs px-3 py-1.5 rounded-lg font-medium transition whitespace-nowrap">Sélectionner</button>` : `<span class="text-xs text-emerald-600 font-bold px-2">Actif</span>`}
+                    ${!isCurrent ? `<button onclick="selectProfile('${p.email}'); closeAccountsModal();" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs px-2.5 py-1.5 rounded-lg font-medium transition whitespace-nowrap">Activer</button>` : `<span class="text-xs text-emerald-600 font-bold px-1">Actif</span>`}
+                    <button onclick="startEditProfile('${p.email}')" class="bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs px-2.5 py-1.5 rounded-lg font-medium transition whitespace-nowrap" title="Modifier"><i class="fa-solid fa-pen"></i></button>
                     <button onclick="deleteProfile('${p.email}')" class="text-slate-400 hover:text-rose-600 p-1.5 transition" title="Supprimer"><i class="fa-solid fa-trash-can"></i></button>
                 </div>
             </div>
         `;
     }).join('');
+}
+
+function startEditProfile(email) {
+    let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
+    const found = profiles.find(p => p.email === email);
+    if (found) {
+        editingEmail = email;
+        document.getElementById('edit-email').value = found.email;
+        document.getElementById('edit-token').value = found.token;
+        document.getElementById('edit-url').value = found.url;
+        document.getElementById('edit-form-title').innerHTML = `<i class="fa-solid fa-pen-to-square"></i> Modifier le compte : ${email}`;
+        document.getElementById('edit-profile-section').classList.remove('hidden');
+    }
+}
+
+function cancelEditProfile() {
+    editingEmail = null;
+    document.getElementById('edit-profile-section').classList.add('hidden');
+}
+
+function handleEditProfile(event) {
+    event.preventDefault();
+    const newEmail = document.getElementById('edit-email').value.trim();
+    const newToken = document.getElementById('edit-token').value.trim();
+    const newUrl = document.getElementById('edit-url').value.trim();
+
+    if (!newEmail || !newToken || !newUrl) {
+        alert('Veuillez remplir tous les champs.');
+        return;
+    }
+
+    let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
+    profiles = profiles.filter(p => p.email !== editingEmail);
+    profiles.push({ email: newEmail, token: newToken, url: newUrl });
+    localStorage.setItem('badgeuse_profiles', JSON.stringify(profiles));
+
+    auth.email = newEmail;
+    auth.token = newToken;
+    auth.url = newUrl;
+
+    localStorage.setItem('badgeuse_email', newEmail);
+    localStorage.setItem('badgeuse_token', newToken);
+    localStorage.setItem('badgeuse_url', newUrl);
+
+    cancelEditProfile();
+    renderModalProfiles();
+    checkAuthState();
+    alert('Compte mis à jour avec succès !');
 }
 
 function selectProfile(email) {
@@ -113,6 +162,10 @@ function deleteProfile(email) {
 function openWizardForNewAccount() {
     closeAccountsModal();
     document.getElementById('setup-view').classList.remove('hidden');
+}
+
+function cancelWizard() {
+    document.getElementById('setup-view').classList.add('hidden');
 }
 
 function updateGeneratedScript() {
