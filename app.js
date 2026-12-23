@@ -1,4 +1,4 @@
-// Badgeuse Web App with Reliable PDF Print Window, Lunch Break Deduction & Advanced Stats
+// Badgeuse Web App with Export Options Modal, Lunch Break Deduction & Advanced Stats
 
 let auth = {
     email: localStorage.getItem('badgeuse_email') || '',
@@ -47,6 +47,26 @@ function openAccountsModal() {
 
 function closeAccountsModal() {
     document.getElementById('accounts-modal').classList.add('hidden');
+}
+
+function openExportModal() {
+    document.getElementById('export-options-modal').classList.remove('hidden');
+}
+
+function closeExportModal() {
+    document.getElementById('export-options-modal').classList.add('hidden');
+}
+
+function executeExportAction(actionType) {
+    closeExportModal();
+    if (actionType === 'download-pdf') {
+        printOrExportPDF(true); // Download/Save mode
+    } else if (actionType === 'google-drive') {
+        alert('Pour enregistrer sur Google Drive :\n1. Cliquez sur "Télécharger en PDF".\n2. Ouvrez votre Google Drive sur votre téléphone ou PC et glissez-déposez le fichier PDF téléchargé.');
+        printOrExportPDF(true);
+    } else if (actionType === 'print') {
+        printOrExportPDF(false); // Print mode
+    }
 }
 
 function toggleLunchInputs(checkbox) {
@@ -165,7 +185,7 @@ function handleEditProfile(event) {
     cancelEditProfile();
     renderModalProfiles();
     checkAuthState();
-    processEvents(); // Recalculate with new lunch settings instantly
+    processEvents();
     alert('Paramètres enregistrés avec succès !');
 }
 
@@ -618,7 +638,6 @@ function processEvents() {
                 const diff = new Date(s.exitTime) - new Date(s.entryTime);
                 let dur = diff > 0 ? Math.floor(diff / 60000) : 0;
 
-                // Also apply lunch break if modified manually and enabled
                 if (lunchEnabled && dur > 0) {
                     const entryDate = new Date(s.entryTime);
                     const exitDate = new Date(s.exitTime);
@@ -710,7 +729,6 @@ function updateKPIs() {
         document.getElementById('kpi-last-place').textContent = `${lastEvent.place || 'Bureau'} (${formatTime(lastEvent.time)})`;
     }
 
-    // Load profile info into print view
     let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
     const found = profiles.find(p => p.email === auth.email);
     if (found) {
@@ -812,7 +830,7 @@ function deleteSessionItem(index) {
     }
 }
 
-function printOrExportPDF() {
+function printOrExportPDF(downloadMode) {
     let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
     const found = profiles.find(p => p.email === auth.email) || {};
     const userName = found.username || found.email || '-';
@@ -832,13 +850,7 @@ function printOrExportPDF() {
         </tr>
     `).join('');
 
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
-        alert('Veuillez autoriser les fenêtres pop-up pour imprimer / exporter en PDF.');
-        return;
-    }
-
-    printWindow.document.write(`
+    const htmlContent = `
         <!DOCTYPE html>
         <html>
         <head>
@@ -892,12 +904,32 @@ function printOrExportPDF() {
             </div>
         </body>
         </html>
-    `);
-    printWindow.document.close();
-    printWindow.focus();
-    setTimeout(() => {
-        printWindow.print();
-    }, 300);
+    `;
+
+    if (downloadMode) {
+        // Create a Blob and trigger file download
+        const blob = new Blob([htmlContent], { type: 'text/html' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Rapport_Presence_${userName.replace(/\s+/g, '_')}.html`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    } else {
+        const printWindow = window.open('', '_blank');
+        if (!printWindow) {
+            alert('Veuillez autoriser les fenêtres pop-up.');
+            return;
+        }
+        printWindow.document.write(htmlContent);
+        printWindow.document.close();
+        printWindow.focus();
+        setTimeout(() => {
+            printWindow.print();
+        }, 300);
+    }
 }
 
 function updateWeeklyChart() {
