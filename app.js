@@ -1,4 +1,4 @@
-// Badgeuse Web App with Safe DOM Updates, Period Summary Header & Export Options
+// Badgeuse Web App with Native Share, Direct Print/PDF & Advanced Stats
 
 let auth = {
     email: localStorage.getItem('badgeuse_email') || '',
@@ -59,13 +59,12 @@ function closeExportModal() {
     document.getElementById('export-options-modal').classList.add('hidden');
 }
 
-function executeExportAction(actionType) {
+async function executeExportAction(actionType) {
     closeExportModal();
     if (actionType === 'download-pdf') {
         printOrExportPDF(true);
     } else if (actionType === 'google-drive') {
-        alert('Pour enregistrer sur Google Drive :\n1. Cliquez sur "Télécharger en PDF".\n2. Ouvrez votre Google Drive sur votre téléphone ou PC et glissez-déposez le fichier PDF téléchargé.');
-        printOrExportPDF(true);
+        await shareReportFile();
     } else if (actionType === 'print') {
         printOrExportPDF(false);
     }
@@ -840,7 +839,7 @@ function deleteSessionItem(index) {
     }
 }
 
-function printOrExportPDF(downloadMode) {
+async function printOrExportPDF(downloadMode) {
     let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
     const found = profiles.find(p => p.email === auth.email) || {};
     const userName = found.username || found.email || '-';
@@ -921,10 +920,25 @@ function printOrExportPDF(downloadMode) {
 
     if (downloadMode) {
         const blob = new Blob([htmlContent], { type: 'text/html' });
+        const file = new File([blob], `Rapport_Presence_${userName.replace(/\s+/g, '_')}_${startStr.replace(/\//g, '-')}_au_${endStr.replace(/\//g, '-')}.html`, { type: 'text/html' });
+
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            try {
+                await navigator.share({
+                    files: [file],
+                    title: 'Rapport de Présence',
+                    text: `Rapport de temps de présence (${periodSummary})`
+                });
+                return;
+            } catch (err) {
+                if (err.name !== 'AbortError') console.error('Partage annulé ou erreur:', err);
+            }
+        }
+
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `Rapport_Presence_${userName.replace(/\s+/g, '_')}_${startStr.replace(/\//g, '-')}_au_${endStr.replace(/\//g, '-')}.html`;
+        a.download = file.name;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -942,6 +956,10 @@ function printOrExportPDF(downloadMode) {
             printWindow.print();
         }, 300);
     }
+}
+
+async function shareReportFile() {
+    await printOrExportPDF(true);
 }
 
 function updateWeeklyChart() {
@@ -1029,6 +1047,11 @@ function formatDateNumeric(dateObj) {
 
 function toDatetimeLocalString(date) {
     const pad = (n) => n < 10 ? '0' + n : n;
+    return date.getFullYear() + '-' +
+        pad(date.getMonth() + 1) + '-' +
+        pad(date.getDate()) + 'T' +
+        pad(date.getHours()) + ':' +
+        pad(date.getMinutes());
     return date.getFullYear() + '-' +
         pad(date.getMonth() + 1) + '-' +
         pad(date.getDate()) + 'T' +
