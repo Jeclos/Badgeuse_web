@@ -1,4 +1,4 @@
-// Badgeuse Web App with Guided Setup Wizard & Dynamic Token Generator
+// Badgeuse Web App with Guided Setup Wizard, Dynamic Token Generator & Help Modal
 
 let auth = {
     email: localStorage.getItem('badgeuse_email') || '',
@@ -122,6 +122,33 @@ function handleLogout() {
         auth = { email: '', token: '', url: '' };
         checkAuthState();
     }
+}
+
+function openHelpModal() {
+    const workplace = document.getElementById('workplace-select').value || 'Anjou Etude';
+    const entreeUrl = `${auth.url}?token=${encodeURIComponent(auth.token)}&event=entree&place=${encodeURIComponent(workplace)}`;
+    const sortieUrl = `${auth.url}?token=${encodeURIComponent(auth.token)}&event=sortie&place=${encodeURIComponent(workplace)}`;
+
+    document.getElementById('auto-url-entree').value = entreeUrl;
+    document.getElementById('auto-url-sortie').value = sortieUrl;
+    document.getElementById('help-modal').classList.remove('hidden');
+}
+
+function closeHelpModal() {
+    document.getElementById('help-modal').classList.add('hidden');
+}
+
+function copyAutoUrl(type) {
+    const inputId = type === 'entree' ? 'auto-url-entree' : 'auto-url-sortie';
+    const inputEl = document.getElementById(inputId);
+    inputEl.select();
+    inputEl.setSelectionRange(0, 99999);
+
+    navigator.clipboard.writeText(inputEl.value).then(() => {
+        alert(`URL d'${type === 'entree' ? 'Arrivée' : 'Départ'} copiée dans le presse-papier !`);
+    }).catch(err => {
+        alert('Erreur lors de la copie : ' + err);
+    });
 }
 
 async function refreshData() {
@@ -426,7 +453,7 @@ function updateWeeklyChart() {
 
 // Helpers
 function formatTime(isoString) {
-    if (-!isoString) return '-';
+    if (!isoString) return '-';
     const d = new Date(isoString);
     return d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 }
