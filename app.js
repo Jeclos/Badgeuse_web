@@ -1,4 +1,4 @@
-// Badgeuse Web App with Multi-Account Profile Switcher & In-place Editing
+// Badgeuse Web App with Dynamic Workplaces Extracted from Google Sheet & Multi-Account Support
 
 let auth = {
     email: localStorage.getItem('badgeuse_email') || '',
@@ -307,6 +307,41 @@ function copyAutoUrl(type) {
     });
 }
 
+function updateWorkplacesDropdown() {
+    const select = document.getElementById('workplace-select');
+    if (!select) return;
+
+    // Collect unique places from rawEvents + saved custom places for this user
+    let placesSet = new Set(['Anjou Etude', 'Bureau Secondaire', 'Télétravail']);
+
+    rawEvents.forEach(ev => {
+        if (ev.place) placesSet.add(ev.place.trim());
+    });
+
+    let customPlaces = JSON.parse(localStorage.getItem(`badgeuse_places_${auth.email}`)) || [];
+    customPlaces.forEach(p => placesSet.add(p));
+
+    const currentVal = select.value;
+    select.innerHTML = Array.from(placesSet).map(place => `
+        <option value="${place}" class="text-slate-800" ${place === currentVal ? 'selected' : ''}>${place}</option>
+    `).join('');
+}
+
+function addCustomWorkplace() {
+    const newPlace = prompt('Entrez le nom du nouveau lieu de travail :', '');
+    if (!newPlace || !newPlace.trim()) return;
+
+    const placeName = newPlace.trim();
+    let customPlaces = JSON.parse(localStorage.getItem(`badgeuse_places_${auth.email}`)) || [];
+    if (!customPlaces.includes(placeName)) {
+        customPlaces.push(placeName);
+        localStorage.setItem(`badgeuse_places_${auth.email}`, JSON.stringify(customPlaces));
+    }
+
+    updateWorkplacesDropdown();
+    document.getElementById('workplace-select').value = placeName;
+}
+
 async function refreshData() {
     if (!auth.url || !auth.token) return;
 
@@ -323,6 +358,7 @@ async function refreshData() {
         }
 
         rawEvents = (data || []).sort((a, b) => new Date(a.time) - new Date(b.time));
+        updateWorkplacesDropdown();
         processEvents();
         updateUI();
     } catch (error) {

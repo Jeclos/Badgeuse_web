@@ -121,7 +121,7 @@ function doPost(e) { return doGet(e); }</pre>
         </div>
     </div>
 
-    <!-- Account Switcher & Edit Modal (Opened when clicking "Comptes / Paramètres") -->
+    <!-- Account Switcher & Edit Modal -->
     <div id="accounts-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
         <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden flex flex-col">
             <div class="p-5 bg-indigo-600 text-white flex justify-between items-center">
@@ -137,7 +137,6 @@ function doPost(e) { return doGet(e); }</pre>
                     </div>
                 </div>
 
-                <!-- Edit Profile Inline Form -->
                 <div id="edit-profile-section" class="hidden bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
                     <h4 class="font-bold text-indigo-900 text-xs uppercase tracking-wider" id="edit-form-title"><i class="fa-solid fa-pen-to-square"></i> Modifier le compte</h4>
                     <form onsubmit="handleEditProfile(event)" class="space-y-3">
@@ -216,12 +215,14 @@ function doPost(e) { return doGet(e); }</pre>
                 </div>
 
                 <div class="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto">
-                    <div class="w-full sm:w-auto">
-                        <select id="workplace-select" class="w-full px-3 py-2.5 bg-white/10 border border-white/20 rounded-xl text-white text-sm focus:outline-none focus:ring-2 focus:ring-white">
+                    <div class="w-full sm:w-auto flex items-center gap-2">
+                        <select id="workplace-select" onchange="handleWorkplaceChange(this)" class="w-full px-3 py-2.5 bg-white/10 border border-white/20 rounded-xl text-white text-sm focus:outline-none focus:ring-2 focus:ring-white">
+                            <!-- Populated dynamically from Google Sheet data -->
                             <option value="Anjou Etude" class="text-slate-800">Anjou Etude</option>
-                            <option value="Bureau Secondaire" class="text-slate-800">Bureau Secondaire</option>
-                            <option value="Télétravail" class="text-slate-800">Télétravail</option>
                         </select>
+                        <button onclick="addCustomWorkplace()" class="bg-white/20 hover:bg-white/30 text-white px-3 py-2.5 rounded-xl text-xs font-medium transition whitespace-nowrap" title="Ajouter un lieu">
+                            <i class="fa-solid fa-plus"></i>
+                        </button>
                     </div>
                     <div class="grid grid-cols-2 gap-2 w-full sm:w-auto">
                         <button onclick="sendEvent('entree')" class="bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-3 px-5 rounded-xl shadow-md transition flex items-center justify-center gap-2 text-sm whitespace-nowrap">
@@ -406,12 +407,12 @@ function doPost(e) { return doGet(e); }</pre>
             </div>
 
             <div class="p-4 bg-slate-50 border-t border-slate-200 flex justify-end">
-                <button onclick="closeHelpModal()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-lg transition text-sm shadow-sm">Fermer unser</button>
+                <button onclick="closeHelpModal()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-lg transition text-sm shadow-sm">Fermer</button>
             </div>
         </div>
     </div>
 
-    <!-- Application Script with Cache Buster v15 -->
-    <script src="app.js?v=15"></script>
+    <!-- Application Script with Cache Buster v16 -->
+    <script src="app.js?v=16"></script>
 </body>
 </html>
