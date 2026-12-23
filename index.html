@@ -24,18 +24,23 @@
                     <i class="fa-solid fa-wand-magic-sparkles"></i>
                 </div>
                 <h2 class="text-xl font-bold">Assistant de Configuration Badgeuse</h2>
-                <p class="text-xs text-indigo-200 mt-1">Configurez votre liaison Google Sheet en quelques clics</p>
+                <p class="text-xs text-indigo-200 mt-1">Liaison automatique avec votre Google Sheet</p>
             </div>
 
             <div class="p-6 space-y-6 max-h-[75vh] overflow-y-auto text-sm">
-                <!-- Step-by-step guide -->
+                <!-- Step-by-step foolproof guide -->
                 <div class="space-y-4">
                     <div class="bg-indigo-50 border border-indigo-100 p-4 rounded-xl space-y-2">
                         <h3 class="font-bold text-indigo-900 flex items-center gap-2"><span class="w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs">1</span> Créer votre Google Sheet</h3>
-                        <p class="text-xs text-indigo-700">Cliquez ci-dessous pour créer instantanément une nouvelle feuille de calcul vide sur votre Google Drive.</p>
+                        <p class="text-xs text-indigo-700">Cliquez ci-dessous pour créer une nouvelle feuille de calcul vide sur votre Google Drive (nommez-la <em>Badgeuse</em> par exemple).</p>
                         <a href="https://sheets.new" target="_blank" class="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-4 py-2 rounded-lg transition shadow-sm">
                             <i class="fa-solid fa-file-excel"></i> Créer un Google Sheet vierge <i class="fa-solid fa-external-link text-[10px]"></i>
                         </a>
+                    </div>
+
+                    <div class="bg-amber-50 border-l-4 border-amber-500 p-4 rounded-r-xl space-y-1">
+                        <h4 class="text-xs font-bold text-amber-800 uppercase tracking-wider"><i class="fa-solid fa-triangle-exclamation"></i> Règle d'or indispensable</h4>
+                        <p class="text-xs text-amber-700">Pour que le script soit lié à votre tableur, vous <strong>DEVEZ</strong> ouvrir l'éditeur Apps Script <u>depuis l'intérieur de votre Google Sheet</u> (ne créez pas de script isolés).</p>
                     </div>
 
                     <!-- Step 2: Dynamic Password Generator for Script -->
@@ -58,7 +63,7 @@
 
                     <div class="bg-indigo-50 border border-indigo-100 p-4 rounded-xl space-y-2">
                         <h3 class="font-bold text-indigo-900 flex items-center gap-2"><span class="w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs">3</span> Copier et coller le script</h3>
-                        <p class="text-xs text-indigo-700">Dans votre Google Sheet, allez dans <strong>Extensions > Apps Script</strong>, effacez tout et collez ce code (votre mot de passe y est déjà intégré) :</p>
+                        <p class="text-xs text-indigo-700">Dans votre Google Sheet, allez dans le menu <strong>Extensions > Apps Script</strong> (cela va lier le script au tableur), effacez tout et collez ce code :</p>
 
                         <div class="relative">
                             <pre id="script-code-box" class="bg-slate-900 text-emerald-400 p-3 rounded-lg text-[11px] overflow-x-auto font-mono max-h-36">const TOKEN = 'VOTRE_MOT_DE_PASSE';
@@ -78,11 +83,6 @@ function doPost(e) { return doGet(e); }</pre>
                             <button type="button" onclick="copyScriptCode()" class="absolute top-2 right-2 bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] px-2.5 py-1 rounded font-medium shadow transition flex items-center gap-1.5">
                                 <i class="fa-solid fa-copy"></i> Copier le code
                             </button>
-                        </div>
-                        <div class="flex gap-3 pt-1">
-                            <a href="https://script.google.com/create" target="_blank" class="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 hover:underline">
-                                <i class="fa-solid fa-code"></i> Ouvrir Google Apps Script <i class="fa-solid fa-external-link text-[10px]"></i>
-                            </a>
                         </div>
                     </div>
 
@@ -228,6 +228,7 @@ function doPost(e) { return doGet(e); }</pre>
                 </div>
             </div>
 
+            <!-- Chart Service Section -->
             <!-- Chart Section -->
             <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex flex-col">
                 <div class="flex justify-between items-center mb-4">
@@ -257,7 +258,7 @@ function doPost(e) { return doGet(e); }</pre>
                             <tr class="bg-slate-50 text-slate-500 uppercase text-[11px] tracking-wider border-b border-slate-100">
                                 <th class="py-3 px-6 font-semibold">Type</th>
                                 <th class="py-3 px-6 font-semibold">Date</th>
-                                <th class="py-3 px-6 font-semibold">Lieu</th>
+                                <th class="py-3 px-6 removed-header">Lieu</th>
                                 <th class="py-3 px-6 font-semibold">Arrivée</th>
                                 <th class="py-3 px-6 font-semibold">Départ</th>
                                 <th class="py-3 px-6 font-semibold">Durée</th>
