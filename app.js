@@ -1,4 +1,4 @@
-// Badgeuse Web App with Guided Setup Wizard, Dynamic Token Generator & Platform Tabs Modal
+// Badgeuse Web App with Multi-Account Profile Switcher & Guided Setup
 
 let auth = {
     email: localStorage.getItem('badgeuse_email') || '',
@@ -19,6 +19,8 @@ function checkAuthState() {
     const loginView = document.getElementById('login-view');
     const dashboard = document.getElementById('app-dashboard');
 
+    renderSavedProfiles();
+
     if (auth.email && auth.token && auth.url) {
         loginView.classList.add('hidden');
         dashboard.classList.remove('hidden');
@@ -35,6 +37,47 @@ function checkAuthState() {
         }
         if (auth.url) document.getElementById('login-url').value = auth.url;
         updateGeneratedScript();
+    }
+}
+
+function renderSavedProfiles() {
+    const profilesSection = document.getElementById('saved-profiles-section');
+    const profilesList = document.getElementById('profiles-list');
+    let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
+
+    if (profiles.length === 0) {
+        profilesSection.classList.add('hidden');
+        return;
+    }
+
+    profilesSection.classList.remove('hidden');
+    profilesList.innerHTML = profiles.map(p => `
+        <button type="button" onclick="selectProfile('${p.email}')" class="bg-white hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-slate-700 px-3 py-2 rounded-xl text-xs font-medium transition flex items-center gap-2 shadow-sm">
+            <i class="fa-solid fa-user-circle text-indigo-600"></i>
+            <span>${p.email}</span>
+        </button>
+    `).join('');
+}
+
+function selectProfile(email) {
+    let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
+    const found = profiles.find(p => p.email === email);
+    if (found) {
+        document.getElementById('login-email').value = found.email;
+        document.getElementById('login-token').value = found.token;
+        document.getElementById('login-url').value = found.url;
+        document.getElementById('gen-token').value = found.token;
+        document.getElementById('gen-token-confirm').value = found.token;
+
+        auth.email = found.email;
+        auth.token = found.token;
+        auth.url = found.url;
+
+        localStorage.setItem('badgeuse_email', found.email);
+        localStorage.setItem('badgeuse_token', found.token);
+        localStorage.setItem('badgeuse_url', found.url);
+
+        checkAuthState();
     }
 }
 
@@ -103,6 +146,15 @@ function handleLogin(event) {
         return;
     }
 
+    let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
+    const existingIndex = profiles.findIndex(p => p.email === email);
+    if (existingIndex >= 0) {
+        profiles[existingIndex] = { email, token, url };
+    } else {
+        profiles.push({ email, token, url });
+    }
+    localStorage.setItem('badgeuse_profiles', JSON.stringify(profiles));
+
     localStorage.setItem('badgeuse_email', email);
     localStorage.setItem('badgeuse_token', token);
     localStorage.setItem('badgeuse_url', url);
@@ -115,10 +167,7 @@ function handleLogin(event) {
 }
 
 function handleLogout() {
-    if (confirm('Voulez-vous modifier vos paramètres de configuration ?')) {
-        localStorage.removeItem('badgeuse_email');
-        localStorage.removeItem('badgeuse_token');
-        localStorage.removeItem('badgeuse_url');
+    if (confirm('Voulez-vous changer de compte ou modifier vos paramètres ?')) {
         auth = { email: '', token: '', url: '' };
         checkAuthState();
     }

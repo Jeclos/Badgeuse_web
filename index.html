@@ -28,6 +28,15 @@
             </div>
 
             <div class="p-6 space-y-6 max-h-[75vh] overflow-y-auto text-sm">
+                <!-- Saved Profiles Quick Selector -->
+                <div id="saved-profiles-section" class="hidden bg-slate-50 border border-slate-200 p-4 rounded-xl space-y-3">
+                    <h3 class="font-bold text-slate-800 text-xs uppercase tracking-wider"><i class="fa-solid fa-users"></i> Comptes enregistrés</h3>
+                    <p class="text-xs text-slate-500">Sélectionnez un profil existant pour vous connecter en 1 clic :</p>
+                    <div id="profiles-list" class="flex flex-wrap gap-2">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+
                 <!-- Step-by-step foolproof guide -->
                 <div class="space-y-4">
                     <div class="bg-indigo-50 border border-indigo-100 p-4 rounded-xl space-y-2">
@@ -147,8 +156,8 @@ function doPost(e) { return doGet(e); }</pre>
                     <button onclick="openHelpModal()" class="bg-indigo-700 hover:bg-indigo-800 text-white px-3.5 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 shadow-sm" title="Guide & URLs d'automatisation">
                         <i class="fa-solid fa-book"></i> Guide & URLs
                     </button>
-                    <button onclick="handleLogout()" class="bg-indigo-800 hover:bg-rose-600 text-indigo-100 hover:text-white px-3.5 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 shadow-sm" title="Paramètres">
-                        <i class="fa-solid fa-gear"></i> Paramètres
+                    <button onclick="handleLogout()" class="bg-indigo-800 hover:bg-rose-600 text-indigo-100 hover:text-white px-3.5 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 shadow-sm" title="Changer de compte">
+                        <i class="fa-solid fa-users"></i> Comptes
                     </button>
                 </div>
             </div>
@@ -372,7 +381,7 @@ function doPost(e) { return doGet(e); }</pre>
         </div>
     </div>
 
-    <!-- Application Script with Cache Buster v5 -->
-    <script src="app.js?v=5"></script>
+    <!-- Application Script with Cache Buster v6 -->
+    <script src="app.js?v=6"></script>
 </body>
 </html>
