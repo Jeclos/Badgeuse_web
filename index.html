@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Badgeuse Automatique & Statistiques</title>
+    <title>Badgeuse Automatique & Statistiques Avancées</title>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Chart.js CDN -->
@@ -13,6 +13,14 @@
     <!-- PWA Manifest -->
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#4f46e5">
+    <style>
+        @media print {
+            body * { visibility: hidden; }
+            #printable-report, #printable-report * { visibility: visible; }
+            #printable-report { position: absolute; left: 0; top: 0; width: 100%; background: white; padding: 20px; }
+            .no-print { display: none !important; }
+        }
+    </style>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
 
@@ -44,8 +52,6 @@
 
                     <div class="bg-indigo-50 border border-indigo-100 p-4 rounded-xl space-y-3">
                         <h3 class="font-bold text-indigo-900 flex items-center gap-2"><span class="w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs">2</span> Définir votre mot de passe secret (TOKEN)</h3>
-                        <p class="text-xs text-indigo-700">Choisissez un mot de passe sécurisé. Il sera automatiquement intégré dans le code du script ci-dessous.</p>
-
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
                                 <label class="block text-xs font-semibold text-indigo-900 mb-1">Mot de passe secret</label>
@@ -88,7 +94,7 @@ function doPost(e) { return doGet(e); }</pre>
                             <li>Enregistrez le script dans Apps Script (<code>Ctrl + S</code>).</li>
                             <li>Cliquez sur <strong>Déployer > Nouveau déploiement</strong> &gt; Type : <strong>Application Web</strong>.</li>
                             <li>Exécuter en tant que : <strong>Moi</strong> &bull; Qui a accès : <strong>Tout le monde</strong> (*Anyone*).</li>
-                            <li>Cliquez sur <strong>Déployer</strong> et <strong>autorisez l'accès Google</strong>.</li>
+                            <li>Cliquez sur <strong>Déployer</strong> et autorisez l'accès Google.</li>
                             <li>Copiez l'URL en <code>/exec</code>.</li>
                         </ol>
                     </div>
@@ -123,13 +129,13 @@ function doPost(e) { return doGet(e); }</pre>
 
     <!-- Account Switcher & Edit Modal -->
     <div id="accounts-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden flex flex-col">
+        <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full overflow-hidden flex flex-col max-h-[90vh]">
             <div class="p-5 bg-indigo-600 text-white flex justify-between items-center">
-                <h3 class="font-bold text-lg flex items-center gap-2"><i class="fa-solid fa-users-gear"></i> Gestion & Paramètres des comptes</h3>
+                <h3 class="font-bold text-lg flex items-center gap-2"><i class="fa-solid fa-users-gear"></i> Gestion des comptes & Paramètres PDF</h3>
                 <button onclick="closeAccountsModal()" class="text-indigo-200 hover:text-white text-lg font-bold"><i class="fa-solid fa-xmark"></i></button>
             </div>
 
-            <div class="p-6 space-y-4 text-sm text-slate-700 max-h-[75vh] overflow-y-auto">
+            <div class="p-6 space-y-6 text-sm text-slate-700 overflow-y-auto">
                 <div>
                     <h4 class="font-bold text-slate-800 mb-2 text-xs uppercase tracking-wider">Comptes enregistrés</h4>
                     <div id="modal-profiles-list" class="space-y-2">
@@ -137,33 +143,55 @@ function doPost(e) { return doGet(e); }</pre>
                     </div>
                 </div>
 
+                <!-- Edit Profile & PDF Company Details Form -->
                 <div id="edit-profile-section" class="hidden bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
                     <h4 class="font-bold text-indigo-900 text-xs uppercase tracking-wider" id="edit-form-title"><i class="fa-solid fa-pen-to-square"></i> Modifier le compte</h4>
-                    <form onsubmit="handleEditProfile(event)" class="space-y-3">
-                        <div>
-                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">E-mail</label>
-                            <input type="email" id="edit-email" required class="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                    <form onsubmit="handleEditProfile(event)" class="space-y-3 text-xs">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <div>
+                                <label class="block font-semibold text-slate-600 mb-1">E-mail</label>
+                                <input type="email" id="edit-email" required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-600 mb-1">Mot de passe (TOKEN)</label>
+                                <input type="password" id="edit-token" required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-none">
+                            </div>
                         </div>
                         <div>
-                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Mot de passe secret (TOKEN)</label>
-                            <input type="password" id="edit-token" required class="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                            <label class="block font-semibold text-slate-600 mb-1">URL Apps Script (/exec)</label>
+                            <input type="url" id="edit-url" required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-none">
+                        </div>
+
+                        <hr class="border-slate-200 my-2">
+                        <h5 class="font-bold text-indigo-900 uppercase tracking-wider"><i class="fa-solid fa-file-invoice"></i> Informations pour l'en-tête du PDF</h5>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <div>
+                                <label class="block font-semibold text-slate-600 mb-1">Nom de l'utilisateur (Salarié)</label>
+                                <input type="text" id="edit-username" placeholder="Ex: Jean Dupont" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-600 mb-1">Nom de l'employeur (Société)</label>
+                                <input type="text" id="edit-employer" placeholder="Ex: Anjou Etude SARL" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-none">
+                            </div>
                         </div>
                         <div>
-                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">URL Apps Script (/exec)</label>
-                            <input type="url" id="edit-url" required class="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                            <label class="block font-semibold text-slate-600 mb-1">Adresse de l'employeur / Salarié</label>
+                            <input type="text" id="edit-address" placeholder="Ex: 12 rue de la Paix, 75001 Paris" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-none">
                         </div>
-                        <div class="flex gap-2 pt-1">
-                            <button type="submit" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium py-2 px-3 rounded-lg transition shadow-sm">Enregistrer les modifications</button>
-                            <button type="button" onclick="cancelEditProfile()" class="px-3 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-medium rounded-lg transition">Annuler</button>
+
+                        <div class="flex gap-2 pt-2">
+                            <button type="submit" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-3 rounded-lg transition shadow-sm">Enregistrer</button>
+                            <button type="button" onclick="cancelEditProfile()" class="px-3 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 font-medium rounded-lg transition">Annuler</button>
                         </div>
                     </form>
                 </div>
 
-                <div class="pt-4 border-t border-slate-100 flex flex-col gap-2">
+                <div class="pt-2 border-t border-slate-100 flex flex-col gap-2">
                     <button onclick="openWizardForNewAccount()" class="w-full bg-indigo-50 hover:bg-indigo-100 text-indigo-600 font-medium py-2.5 px-4 rounded-xl transition text-sm flex items-center justify-center gap-2">
-                        <i class="fa-solid fa-plus"></i> Créer / Ajouter un nouveau Google Sheet
+                        <i class="fa-solid fa-plus"></i> Ajouter un nouveau Google Sheet
                     </button>
-                    <button onclick="resetAllAccounts()" class="w-full bg-rose-50 hover:bg-rose-100 text-rose-600 font-medium py-2.5 px-4 rounded-xl transition text-xs flex items-center justify-center gap-2 mt-2">
+                    <button onclick="resetAllAccounts()" class="w-full bg-rose-50 hover:bg-rose-100 text-rose-600 font-medium py-2.5 px-4 rounded-xl transition text-xs flex items-center justify-center gap-2 mt-1">
                         <i class="fa-solid fa-trash-can"></i> Réinitialiser tous les comptes
                     </button>
                 </div>
@@ -175,10 +203,39 @@ function doPost(e) { return doGet(e); }</pre>
         </div>
     </div>
 
-    <!-- Main App Dashboard (Hidden until logged in) -->
+    <!-- Edit Session Modal -->
+    <div id="edit-session-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full overflow-hidden flex flex-col">
+            <div class="p-4 bg-indigo-600 text-white flex justify-between items-center">
+                <h3 class="font-bold text-sm flex items-center gap-2"><i class="fa-solid fa-pen"></i> Modifier le pointage</h3>
+                <button onclick="closeSessionModal()" class="text-indigo-200 hover:text-white text-base font-bold"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="p-5 space-y-3 text-xs">
+                <input type="hidden" id="edit-session-index">
+                <div>
+                    <label class="block font-semibold text-slate-600 mb-1">Lieu</label>
+                    <input type="text" id="modal-session-place" class="w-full px-3 py-2 border border-slate-200 rounded-lg">
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-600 mb-1">Heure d'Arrivée</label>
+                    <input type="datetime-local" id="modal-session-entry" class="w-full px-3 py-2 border border-slate-200 rounded-lg">
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-600 mb-1">Heure de Départ</label>
+                    <input type="datetime-local" id="modal-session-exit" class="w-full px-3 py-2 border border-slate-200 rounded-lg">
+                </div>
+                <div class="flex gap-2 pt-2">
+                    <button onclick="saveSessionEdit()" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 rounded-lg transition">Enregistrer</button>
+                    <button onclick="closeSessionModal()" class="px-3 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 font-medium rounded-lg transition">Annuler</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main App Dashboard -->
     <div id="app-dashboard" class="flex flex-col min-h-screen hidden">
         <!-- Header -->
-        <header class="bg-indigo-600 text-white shadow-md">
+        <header class="bg-indigo-600 text-white shadow-md no-print">
             <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col sm:flex-row justify-between items-center gap-4">
                 <div class="flex items-center gap-3">
                     <div class="bg-indigo-700 p-2.5 rounded-xl shadow-inner">
@@ -193,7 +250,7 @@ function doPost(e) { return doGet(e); }</pre>
                     <button onclick="refreshData()" class="bg-indigo-700 hover:bg-indigo-800 text-white px-3.5 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 shadow-sm">
                         <i class="fa-solid fa-rotate" id="refresh-icon"></i> Actualiser
                     </button>
-                    <button onclick="openHelpModal()" class="bg-indigo-700 hover:bg-indigo-800 text-white px-3.5 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 shadow-sm" title="Guide & URLs d'automatisation">
+                    <button onclick="openHelpModal()" class="bg-indigo-700 hover:bg-indigo-800 text-white px-3.5 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 shadow-sm" title="Guide & URLs">
                         <i class="fa-solid fa-book"></i> Guide & URLs
                     </button>
                     <button onclick="openAccountsModal()" class="bg-indigo-800 hover:bg-indigo-900 text-white px-3.5 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 shadow-sm" title="Gestion des comptes & Paramètres">
@@ -207,7 +264,7 @@ function doPost(e) { return doGet(e); }</pre>
         <main class="flex-grow max-w-7xl w-full mx-auto px-4 py-6 space-y-6">
 
             <!-- Quick Action Card -->
-            <div class="bg-gradient-to-r from-indigo-500 to-violet-600 text-white p-6 rounded-2xl shadow-lg flex flex-col md:flex-row justify-between items-center gap-6">
+            <div class="bg-gradient-to-r from-indigo-500 to-violet-600 text-white p-6 rounded-2xl shadow-lg flex flex-col md:flex-row justify-between items-center gap-6 no-print">
                 <div class="space-y-1 text-center md:text-left">
                     <span class="text-xs uppercase tracking-wider bg-white/20 px-3 py-1 rounded-full font-medium" id="current-state-badge">Statut : Absent</span>
                     <h2 class="text-2xl font-bold mt-2" id="current-action-title">Pointage Rapide</h2>
@@ -216,8 +273,7 @@ function doPost(e) { return doGet(e); }</pre>
 
                 <div class="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto">
                     <div class="w-full sm:w-auto flex items-center gap-2">
-                        <select id="workplace-select" onchange="handleWorkplaceChange(this)" class="w-full px-3 py-2.5 bg-white/10 border border-white/20 rounded-xl text-white text-sm focus:outline-none focus:ring-2 focus:ring-white">
-                            <!-- Populated dynamically from Google Sheet data -->
+                        <select id="workplace-select" class="w-full px-3 py-2.5 bg-white/10 border border-white/20 rounded-xl text-white text-sm focus:outline-none focus:ring-2 focus:ring-white">
                             <option value="Anjou Etude" class="text-slate-800">Anjou Etude</option>
                         </select>
                         <button onclick="addCustomWorkplace()" class="bg-white/20 hover:bg-white/30 text-white px-3 py-2.5 rounded-xl text-xs font-medium transition whitespace-nowrap" title="Ajouter un lieu">
@@ -235,13 +291,40 @@ function doPost(e) { return doGet(e); }</pre>
                 </div>
             </div>
 
+            <!-- Statistics & Period Selector Bar -->
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 space-y-4 no-print">
+                <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-800"><i class="fa-solid fa-chart-pie text-indigo-600"></i> Statistiques & Période</h2>
+                        <p class="text-xs text-slate-500">Sélectionnez la période à analyser ou éditez vos rapports</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+                        <select id="period-select" onchange="handlePeriodChange()" class="px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="current-week">Semaine en cours</option>
+                            <option value="prev-week">Semaine précédente</option>
+                            <option value="current-month">Mois en cours</option>
+                            <option value="prev-month">Mois précédent</option>
+                            <option value="custom">Personnalisé (Dates)</option>
+                        </select>
+                        <div id="custom-dates-box" class="hidden flex items-center gap-1.5">
+                            <input type="date" id="custom-start" onchange="updateStatistics()" class="px-2 py-1.5 text-xs border border-slate-200 rounded-lg">
+                            <span class="text-xs text-slate-400">au</span>
+                            <input type="date" id="custom-end" onchange="updateStatistics()" class="px-2 py-1.5 text-xs border border-slate-200 rounded-lg">
+                        </div>
+                        <button onclick="printOrExportPDF()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs px-4 py-2 rounded-xl font-medium transition shadow-sm flex items-center gap-2">
+                            <i class="fa-solid fa-file-pdf"></i> Imprimer / Exporter PDF
+                        </button>
+                    </div>
+                </div>
+            </div>
+
             <!-- KPI Cards Grid -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 no-print">
                 <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex items-center justify-between">
                     <div>
-                        <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Aujourd'hui</p>
-                        <h3 class="text-2xl font-bold text-slate-800 mt-1" id="kpi-today">0h 00m</h3>
-                        <p class="text-xs text-slate-500 mt-1" id="kpi-today-status">Statut : Absent</p>
+                        <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Total Période</p>
+                        <h3 class="text-2xl font-bold text-slate-800 mt-1" id="kpi-period-total">0h 00m</h3>
+                        <p class="text-xs text-slate-500 mt-1" id="kpi-period-label">Semaine en cours</p>
                     </div>
                     <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl">
                         <i class="fa-solid fa-clock"></i>
@@ -250,12 +333,12 @@ function doPost(e) { return doGet(e); }</pre>
 
                 <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex items-center justify-between">
                     <div>
-                        <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Cette Semaine</p>
-                        <h3 class="text-2xl font-bold text-slate-800 mt-1" id="kpi-week">0h 00m</h3>
-                        <p class="text-xs text-slate-500 mt-1">Objectif : 35h 00m</p>
+                        <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Aujourd'hui</p>
+                        <h3 class="text-2xl font-bold text-slate-800 mt-1" id="kpi-today">0h 00m</h3>
+                        <p class="text-xs text-slate-500 mt-1" id="kpi-today-status">Statut : Absent</p>
                     </div>
                     <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl">
-                        <i class="fa-solid fa-calendar-week"></i>
+                        <i class="fa-solid fa-calendar-day"></i>
                     </div>
                 </div>
 
@@ -263,7 +346,7 @@ function doPost(e) { return doGet(e); }</pre>
                     <div>
                         <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Heures Sup. / Solde</p>
                         <h3 class="text-2xl font-bold text-emerald-600 mt-1" id="kpi-overtime">+0h 00m</h3>
-                        <p class="text-xs text-slate-500 mt-1">Cumul hebdomadaire</p>
+                        <p class="text-xs text-slate-500 mt-1">vs Objectif hebdo</p>
                     </div>
                     <div class="w-12 h-12 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center text-xl">
                         <i class="fa-solid fa-chart-line"></i>
@@ -283,9 +366,9 @@ function doPost(e) { return doGet(e); }</pre>
             </div>
 
             <!-- Chart Section -->
-            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex flex-col">
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex flex-col no-print">
                 <div class="flex justify-between items-center mb-4">
-                    <h2 class="text-base font-bold text-slate-800">Temps de présence par jour (Cette semaine)</h2>
+                    <h2 class="text-base font-bold text-slate-800" id="chart-title">Temps de présence par jour</h2>
                     <span class="text-xs bg-slate-100 text-slate-600 px-2.5 py-1 rounded-lg font-medium">Heures travaillées</span>
                 </div>
                 <div class="relative flex-grow h-64">
@@ -293,12 +376,59 @@ function doPost(e) { return doGet(e); }</pre>
                 </div>
             </div>
 
+            <!-- Printable Report Container (Hidden on screen, shown when printing) -->
+            <div id="printable-report" class="hidden">
+                <div class="text-center border-b pb-4 mb-4">
+                    <h1 class="text-xl font-bold">RAPPORT DE TEMPS DE PRÉSENCE</h1>
+                    <p class="text-sm text-slate-600" id="print-period-title">Période : -</p>
+                </div>
+                <div class="grid grid-cols-2 gap-4 mb-6 text-xs bg-slate-50 p-4 rounded-lg">
+                    <div>
+                        <p class="font-bold text-slate-700">SALARIÉ (UTILISATEUR) :</p>
+                        <p id="print-user-name">-</p>
+                        <p id="print-user-email">-</p>
+                    </div>
+                    <div>
+                        <p class="font-bold text-slate-700">EMPLOYEUR / SOCIÉTÉ :</p>
+                        <p id="print-employer-name">-</p>
+                        <p id="print-employer-address">-</p>
+                    </div>
+                </div>
+                <div class="mb-4">
+                    <p class="text-sm font-bold">Total heures travaillées sur la période : <span id="print-total-hours" class="text-indigo-600">0h 00m</span></p>
+                </div>
+                <table class="w-full text-left text-xs border-collapse border border-slate-300 mb-8">
+                    <thead>
+                        <tr class="bg-slate-100 text-slate-700">
+                            <th class="border border-slate-300 p-2">Date</th>
+                            <th class="border border-slate-300 p-2">Lieu</th>
+                            <th class="border border-slate-300 p-2">Arrivée</th>
+                            <th class="border border-slate-300 p-2">Départ</th>
+                            <th class="border border-slate-300 p-2">Durée</th>
+                        </tr>
+                    </thead>
+                    <tbody id="print-table-body">
+                        <!-- Populated dynamically -->
+                    </tbody>
+                </table>
+                <div class="grid grid-cols-2 gap-8 text-xs pt-8">
+                    <div class="border-t pt-2">
+                        <p class="font-bold">Signature du Salarié :</p>
+                        <div class="h-16"></div>
+                    </div>
+                    <div class="border-t pt-2">
+                        <p class="font-bold">Signature de l'Employeur :</p>
+                        <div class="h-16"></div>
+                    </div>
+                </div>
+            </div>
+
             <!-- History Table Section -->
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden no-print">
                 <div class="p-6 border-b border-slate-100 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                     <div>
-                        <h2 class="text-base font-bold text-slate-800">Historique Google Sheet</h2>
-                        <p class="text-xs text-slate-500">Sessions synchronisées depuis votre Google Sheet</p>
+                        <h2 class="text-base font-bold text-slate-800">Historique et Édition des Pointages</h2>
+                        <p class="text-xs text-slate-500">Modifiez ou supprimez vos sessions si nécessaire</p>
                     </div>
                     <div class="flex items-center gap-2 w-full sm:w-auto">
                         <input type="text" id="search-input" autocomplete="off" placeholder="Filtrer (Lieu, Date)..." oninput="filterTable()" class="px-3 py-2 text-sm border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none w-full sm:w-64">
@@ -315,11 +445,12 @@ function doPost(e) { return doGet(e); }</pre>
                                 <th class="py-3 px-6 font-semibold">Arrivée</th>
                                 <th class="py-3 px-6 font-semibold">Départ</th>
                                 <th class="py-3 px-6 font-semibold">Durée</th>
+                                <th class="py-3 px-6 font-semibold text-right">Actions</th>
                             </tr>
                         </thead>
                         <tbody id="sessions-table-body" class="divide-y divide-slate-100 text-sm">
                             <tr>
-                                <td colspan="6" class="py-8 text-center text-slate-400">Chargement des données...</td>
+                                <td colspan="7" class="py-8 text-center text-slate-400">Chargement des données...</td>
                             </tr>
                         </tbody>
                     </table>
@@ -329,13 +460,13 @@ function doPost(e) { return doGet(e); }</pre>
         </main>
 
         <!-- Footer -->
-        <footer class="bg-white border-t border-slate-200 mt-12 py-6 text-center text-xs text-slate-400">
+        <footer class="bg-white border-t border-slate-200 mt-12 py-6 text-center text-xs text-slate-400 no-print">
             <p>Badgeuse Automatique &bull; Synchronisé avec Google Sheets</p>
         </footer>
     </div>
 
-    <!-- Help & Auto URLs Modal with Tabs -->
-    <div id="help-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <!-- Help & Auto URLs Modal -->
+    <div id="help-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden no-print">
         <div class="bg-white rounded-2xl shadow-xl max-w-2xl w-full overflow-hidden flex flex-col max-h-[90vh]">
             <div class="p-5 bg-indigo-600 text-white flex justify-between items-center">
                 <h3 class="font-bold text-lg flex items-center gap-2"><i class="fa-solid fa-book"></i> Guide d'automatisation mobile</h3>
@@ -412,7 +543,7 @@ function doPost(e) { return doGet(e); }</pre>
         </div>
     </div>
 
-    <!-- Application Script with Cache Buster v16 -->
-    <script src="app.js?v=16"></script>
+    <!-- Application Script with Cache Buster v17 -->
+    <script src="app.js?v=17"></script>
 </body>
 </html>

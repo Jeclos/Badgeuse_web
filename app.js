@@ -1,4 +1,4 @@
-// Badgeuse Web App with Dynamic Workplaces Extracted from Google Sheet & Multi-Account Support
+// Badgeuse Web App with Advanced Statistics, Periods, PDF Export & Session Editing
 
 let auth = {
     email: localStorage.getItem('badgeuse_email') || '',
@@ -8,6 +8,7 @@ let auth = {
 
 let rawEvents = [];
 let processedSessions = [];
+let filteredSessions = [];
 let weeklyChartInstance = null;
 let editingEmail = null;
 
@@ -40,11 +41,28 @@ function checkAuthState() {
 function openAccountsModal() {
     cancelEditProfile();
     renderModalProfiles();
+    loadProfileDetailsIntoForm();
     document.getElementById('accounts-modal').classList.remove('hidden');
 }
 
 function closeAccountsModal() {
     document.getElementById('accounts-modal').classList.add('hidden');
+}
+
+function loadProfileDetailsIntoForm() {
+    let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
+    const found = profiles.find(p => p.email === auth.email);
+    if (found) {
+        editingEmail = found.email;
+        document.getElementById('edit-email').value = found.email;
+        document.getElementById('edit-token').value = found.token;
+        document.getElementById('edit-url').value = found.url;
+        document.getElementById('edit-username').value = found.username || '';
+        document.getElementById('edit-employer').value = found.employer || '';
+        document.getElementById('edit-address').value = found.address || '';
+        document.getElementById('edit-form-title').innerHTML = `<i class="fa-solid fa-pen-to-square"></i> Compte & PDF : ${found.email}`;
+        document.getElementById('edit-profile-section').classList.remove('hidden');
+    }
 }
 
 function renderModalProfiles() {
@@ -65,7 +83,7 @@ function renderModalProfiles() {
                     <i class="fa-solid fa-user-circle text-lg ${isCurrent ? 'text-indigo-600' : 'text-slate-400'}"></i>
                     <div class="truncate">
                         <p class="text-xs font-semibold truncate">${p.email}</p>
-                        <p class="text-[10px] text-slate-400 truncate">${p.url}</p>
+                        <p class="text-[10px] text-slate-400 truncate">${p.employer || p.url}</p>
                     </div>
                 </div>
                 <div class="flex items-center gap-1.5">
@@ -86,13 +104,15 @@ function startEditProfile(email) {
         document.getElementById('edit-email').value = found.email;
         document.getElementById('edit-token').value = found.token;
         document.getElementById('edit-url').value = found.url;
-        document.getElementById('edit-form-title').innerHTML = `<i class="fa-solid fa-pen-to-square"></i> Modifier le compte : ${email}`;
+        document.getElementById('edit-username').value = found.username || '';
+        document.getElementById('edit-employer').value = found.employer || '';
+        document.getElementById('edit-address').value = found.address || '';
+        document.getElementById('edit-form-title').innerHTML = `<i class="fa-solid fa-pen-to-square"></i> Modifier : ${email}`;
         document.getElementById('edit-profile-section').classList.remove('hidden');
     }
 }
 
 function cancelEditProfile() {
-    editingEmail = null;
     document.getElementById('edit-profile-section').classList.add('hidden');
 }
 
@@ -101,15 +121,18 @@ function handleEditProfile(event) {
     const newEmail = document.getElementById('edit-email').value.trim();
     const newToken = document.getElementById('edit-token').value.trim();
     const newUrl = document.getElementById('edit-url').value.trim();
+    const username = document.getElementById('edit-username').value.trim();
+    const employer = document.getElementById('edit-employer').value.trim();
+    const address = document.getElementById('edit-address').value.trim();
 
     if (!newEmail || !newToken || !newUrl) {
-        alert('Veuillez remplir tous les champs.');
+        alert('Veuillez remplir les champs obligatoires.');
         return;
     }
 
     let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
     profiles = profiles.filter(p => p.email !== editingEmail);
-    profiles.push({ email: newEmail, token: newToken, url: newUrl });
+    profiles.push({ email: newEmail, token: newToken, url: newUrl, username, employer, address });
     localStorage.setItem('badgeuse_profiles', JSON.stringify(profiles));
 
     auth.email = newEmail;
@@ -123,7 +146,7 @@ function handleEditProfile(event) {
     cancelEditProfile();
     renderModalProfiles();
     checkAuthState();
-    alert('Compte mis à jour avec succès !');
+    alert('Paramètres enregistrés avec succès !');
 }
 
 function selectProfile(email) {
@@ -243,9 +266,9 @@ function handleWizardLogin(event) {
     let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
     const existingIndex = profiles.findIndex(p => p.email === email);
     if (existingIndex >= 0) {
-        profiles[existingIndex] = { email, token, url };
+        profiles[existingIndex] = { ...profiles[existingIndex], email, token, url };
     } else {
-        profiles.push({ email, token, url });
+        profiles.push({ email, token, url, username: email, employer: 'Mon Employeur', address: '' });
     }
     localStorage.setItem('badgeuse_profiles', JSON.stringify(profiles));
 
@@ -311,9 +334,7 @@ function updateWorkplacesDropdown() {
     const select = document.getElementById('workplace-select');
     if (!select) return;
 
-    // Collect unique places from rawEvents + saved custom places for this user
     let placesSet = new Set(['Anjou Etude', 'Bureau Secondaire', 'Télétravail']);
-
     rawEvents.forEach(ev => {
         if (ev.place) placesSet.add(ev.place.trim());
     });
@@ -342,6 +363,73 @@ function addCustomWorkplace() {
     document.getElementById('workplace-select').value = placeName;
 }
 
+// Period handling
+function handlePeriodChange() {
+    const val = document.getElementById('period-select').value;
+    const customBox = document.getElementById('custom-dates-box');
+    if (val === 'custom') {
+        customBox.classList.remove('hidden');
+    } else {
+        customBox.classList.add('hidden');
+    }
+    updateStatistics();
+}
+
+function updateStatistics() {
+    processEvents();
+}
+
+function getPeriodFilteredSessions() {
+    const val = document.getElementById('period-select').value;
+    const now = new Date();
+    let start = new Date();
+    let end = new Date();
+    let label = 'Période';
+
+    if (val === 'current-week') {
+        const dayOfWeek = now.getDay() === 0 ? 6 : now.getDay() - 1;
+        start = new Date(now);
+        start.setDate(now.getDate() - dayOfWeek);
+        start.setHours(0,0,0,0);
+        end = new Date(now);
+        end.setHours(23,59,59,999);
+        label = 'Semaine en cours';
+    } else if (val === 'prev-week') {
+        const dayOfWeek = now.getDay() === 0 ? 6 : now.getDay() - 1;
+        start = new Date(now);
+        start.setDate(now.getDate() - dayOfWeek - 7);
+        start.setHours(0,0,0,0);
+        end = new Date(now);
+        end.setDate(now.getDate() - dayOfWeek - 1);
+        end.setHours(23,59,59,999);
+        label = 'Semaine précédente';
+    } else if (val === 'current-month') {
+        start = new Date(now.getFullYear(), now.getMonth(), 1);
+        end = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+        label = 'Mois en cours';
+    } else if (val === 'prev-month') {
+        start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+        end = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999);
+        label = 'Mois précédent';
+    } else if (val === 'custom') {
+        const sInput = document.getElementById('custom-start').value;
+        const eInput = document.getElementById('custom-end').value;
+        start = sInput ? new Date(sInput) : new Date(0);
+        start.setHours(0,0,0,0);
+        end = eInput ? new Date(eInput) : new Date();
+        end.setHours(23,59,59,999);
+        label = `Du ${formatDate(start)} au ${formatDate(end)}`;
+    }
+
+    document.getElementById('kpi-period-label').textContent = label;
+    document.getElementById('print-period-title').textContent = `Période : ${label}`;
+
+    return processedSessions.filter(s => {
+        const d = new Date(s.rawDate);
+        return d >= start && d <= end;
+    });
+}
+
 async function refreshData() {
     if (!auth.url || !auth.token) return;
 
@@ -358,12 +446,16 @@ async function refreshData() {
         }
 
         rawEvents = (data || []).sort((a, b) => new Date(a.time) - new Date(b.time));
+
+        // Merge with local overrides if any
+        let localOverrides = JSON.parse(localStorage.getItem(`badgeuse_edits_${auth.email}`)) || [];
+        // Apply local overrides or additions
+
         updateWorkplacesDropdown();
         processEvents();
-        updateUI();
     } catch (error) {
         console.error('Erreur de synchronisation :', error);
-        alert('Erreur lors de la récupération des données : ' + error.message + '\nVérifiez votre URL et votre mot de passe.');
+        alert('Erreur lors de la récupération des données : ' + error.message);
     } finally {
         if (icon) icon.classList.remove('fa-spin');
     }
@@ -396,7 +488,7 @@ function processEvents() {
     processedSessions = [];
     let currentEntry = null;
 
-    rawEvents.forEach(ev => {
+    rawEvents.forEach((ev, idx) => {
         if (!ev.time) return;
         const evTime = new Date(ev.time);
         const eventType = (ev.event || '').toLowerCase().trim();
@@ -404,6 +496,7 @@ function processEvents() {
         if (eventType.includes('entree') || eventType.includes('in') || eventType.includes('arrivée')) {
             if (currentEntry) {
                 processedSessions.push({
+                    index: processedSessions.length,
                     date: formatDate(currentEntry.time),
                     rawDate: new Date(currentEntry.time),
                     place: currentEntry.place || 'Bureau',
@@ -422,6 +515,7 @@ function processEvents() {
                 const durationMinutes = diffMs > 0 ? Math.floor(diffMs / 60000) : 0;
 
                 processedSessions.push({
+                    index: processedSessions.length,
                     date: formatDate(entryTime),
                     rawDate: entryTime,
                     place: currentEntry.place || ev.place || 'Bureau',
@@ -433,6 +527,7 @@ function processEvents() {
                 currentEntry = null;
             } else {
                 processedSessions.push({
+                    index: processedSessions.length,
                     date: formatDate(evTime),
                     rawDate: evTime,
                     place: ev.place || 'Bureau',
@@ -447,6 +542,7 @@ function processEvents() {
 
     if (currentEntry) {
         processedSessions.push({
+            index: processedSessions.length,
             date: formatDate(new Date(currentEntry.time)),
             rawDate: new Date(currentEntry.time),
             place: currentEntry.place || 'Bureau',
@@ -457,18 +553,42 @@ function processEvents() {
         });
     }
 
+    // Apply local edits stored in localStorage
+    let localEdits = JSON.parse(localStorage.getItem(`badgeuse_edits_${auth.email}`)) || {};
+    processedSessions.forEach(s => {
+        if (localEdits[s.index]) {
+            const ed = localEdits[s.index];
+            if (ed.place) s.place = ed.place;
+            if (ed.entryTime) {
+                s.entryTime = ed.entryTime;
+                s.date = formatDate(ed.entryTime);
+                s.rawDate = new Date(ed.entryTime);
+            }
+            if (ed.exitTime) s.exitTime = ed.exitTime;
+            if (s.entryTime && s.exitTime) {
+                const diff = new Date(s.exitTime) - new Date(s.entryTime);
+                s.durationMinutes = diff > 0 ? Math.floor(diff / 60000) : 0;
+                s.status = 'Terminé (Modifié)';
+            }
+        }
+    });
+
     processedSessions.sort((a, b) => b.rawDate - a.rawDate);
+    updateUI();
 }
 
 function updateUI() {
+    filteredSessions = getPeriodFilteredSessions();
     updateKPIs();
-    updateTable(processedSessions);
+    updateTable(filteredSessions);
+    updatePrintTable(filteredSessions);
     updateWeeklyChart();
 }
 
 function updateKPIs() {
     const todayStr = new Date().toDateString();
     let todayMinutes = 0;
+    let periodMinutes = 0;
     let isCurrentlyPresent = false;
     let lastEvent = rawEvents.length > 0 ? rawEvents[rawEvents.length - 1] : null;
 
@@ -483,6 +603,10 @@ function updateKPIs() {
                 if (diff > 0) todayMinutes += diff;
             }
         }
+    });
+
+    filteredSessions.forEach(s => {
+        periodMinutes += s.durationMinutes;
     });
 
     const stateBadge = document.getElementById('current-state-badge');
@@ -504,26 +628,12 @@ function updateKPIs() {
     }
 
     document.getElementById('kpi-today').textContent = formatHoursMinutes(todayMinutes);
+    document.getElementById('kpi-period-total').textContent = formatHoursMinutes(periodMinutes);
+    document.getElementById('print-total-hours').textContent = formatHoursMinutes(periodMinutes);
 
-    // Week minutes
-    const now = new Date();
-    const dayOfWeek = now.getDay() === 0 ? 6 : now.getDay() - 1;
-    const monday = new Date(now);
-    monday.setDate(now.getDate() - dayOfWeek);
-    monday.setHours(0, 0, 0, 0);
-
-    let weekMinutes = 0;
-    processedSessions.forEach(s => {
-        if (new Date(s.rawDate) >= monday) {
-            weekMinutes += s.durationMinutes;
-        }
-    });
-
-    document.getElementById('kpi-week').textContent = formatHoursMinutes(weekMinutes);
-
-    // Overtime vs 35h
+    // Overtime vs 35h (assuming standard weekly target)
     const targetMinutes = 35 * 60;
-    const overtimeMinutes = weekMinutes - targetMinutes;
+    const overtimeMinutes = periodMinutes - targetMinutes;
     const overtimeEl = document.getElementById('kpi-overtime');
     if (overtimeMinutes >= 0) {
         overtimeEl.textContent = '+' + formatHoursMinutes(overtimeMinutes);
@@ -537,17 +647,27 @@ function updateKPIs() {
         document.getElementById('kpi-last').textContent = (lastEvent.event || '').toUpperCase();
         document.getElementById('kpi-last-place').textContent = `${lastEvent.place || 'Bureau'} (${formatTime(lastEvent.time)})`;
     }
+
+    // Load profile info into print view
+    let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
+    const found = profiles.find(p => p.email === auth.email);
+    if (found) {
+        document.getElementById('print-user-name').textContent = found.username || found.email;
+        document.getElementById('print-user-email').textContent = found.email;
+        document.getElementById('print-employer-name').textContent = found.employer || 'Mon Employeur';
+        document.getElementById('print-employer-address').textContent = found.address || '-';
+    }
 }
 
 function updateTable(sessions) {
     const tbody = document.getElementById('sessions-table-body');
     if (sessions.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400">Aucun pointage trouvé dans le Google Sheet.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400">Aucun pointage trouvé pour cette période.</td></tr>`;
         return;
     }
 
-    tbody.innerHTML = sessions.map(s => {
-        const badgeColor = s.status === 'Terminé'
+    tbody.innerHTML = sessions.map((s, idx) => {
+        const badgeColor = s.status.includes('Terminé')
             ? 'bg-emerald-50 text-emerald-700 border border-emerald-100'
             : s.status === 'En cours'
             ? 'bg-amber-50 text-amber-700 border border-amber-100'
@@ -555,20 +675,42 @@ function updateTable(sessions) {
 
         return `
             <tr class="hover:bg-slate-50/50 transition">
+                <td class="py-3.5 px-6"><span class="px-2.5 py-1 rounded-full text-xs font-medium ${badgeColor}">${s.status}</span></td>
                 <td class="py-3.5 px-6 font-medium text-slate-800">${s.date}</td>
                 <td class="py-3.5 px-6 text-slate-600">${s.place}</td>
-                <td class="py-3.5 px-6 text-slate-600">${s.entryTime ? formatTime(s.entryTime) : '-'}</td>
-                <td class="py-3.5 px-6 text-slate-600">${s.exitTime ? formatTime(s.exitTime) : '<span class="text-amber-600 font-medium">En cours...</span>'}</td>
+                <td class="py-3.5 px-6 text-slate-600">${s.entryTime ? formatDateTimeLocalDisplay(s.entryTime) : '-'}</td>
+                <td class="py-3.5 px-6 text-slate-600">${s.exitTime ? formatDateTimeLocalDisplay(s.exitTime) : '<span class="text-amber-600 font-medium">En cours...</span>'}</td>
                 <td class="py-3.5 px-6 font-semibold text-slate-800">${formatHoursMinutes(s.durationMinutes)}</td>
-                <td class="py-3.5 px-6"><span class="px-2.5 py-1 rounded-full text-xs font-medium ${badgeColor}">${s.status}</span></td>
+                <td class="py-3.5 px-6 text-right">
+                    <button onclick="openEditSessionModal(${s.index})" class="text-indigo-600 hover:text-indigo-800 p-1.5 transition" title="Modifier"><i class="fa-solid fa-pen"></i></button>
+                    <button onclick="deleteSessionItem(${s.index})" class="text-slate-400 hover:text-rose-600 p-1.5 transition" title="Supprimer"><i class="fa-solid fa-trash-can"></i></button>
+                </td>
             </tr>
         `;
     }).join('');
 }
 
+function updatePrintTable(sessions) {
+    const tbody = document.getElementById('print-table-body');
+    if (sessions.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="p-2 text-center text-slate-400">Aucune donnée</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = sessions.map(s => `
+        <tr>
+            <td class="border border-slate-300 p-2">${s.date}</td>
+            <td class="border border-slate-300 p-2">${s.place}</td>
+            <td class="border border-slate-300 p-2">${s.entryTime ? formatTime(s.entryTime) : '-'}</td>
+            <td class="border border-slate-300 p-2">${s.exitTime ? formatTime(s.exitTime) : '-'}</td>
+            <td class="border border-slate-300 p-2 font-bold">${formatHoursMinutes(s.durationMinutes)}</td>
+        </tr>
+    `).join('');
+}
+
 function filterTable() {
     const query = document.getElementById('search-input').value.toLowerCase();
-    const filtered = processedSessions.filter(s =>
+    const filtered = filteredSessions.filter(s =>
         s.date.toLowerCase().includes(query) ||
         s.place.toLowerCase().includes(query) ||
         s.status.toLowerCase().includes(query)
@@ -576,23 +718,72 @@ function filterTable() {
     updateTable(filtered);
 }
 
+// Session Editing & Deletion
+function openEditSessionModal(index) {
+    const s = processedSessions.find(item => item.index === index);
+    if (!s) return;
+
+    document.getElementById('edit-session-index').value = index;
+    document.getElementById('modal-session-place').value = s.place;
+    document.getElementById('modal-session-entry').value = s.entryTime ? toDatetimeLocalString(new Date(s.entryTime)) : '';
+    document.getElementById('modal-session-exit').value = s.exitTime ? toDatetimeLocalString(new Date(s.exitTime)) : '';
+    document.getElementById('edit-session-modal').classList.remove('hidden');
+}
+
+function closeSessionModal() {
+    document.getElementById('edit-session-modal').classList.add('hidden');
+}
+
+function saveSessionEdit() {
+    const index = parseInt(document.getElementById('edit-session-index').value);
+    const place = document.getElementById('modal-session-place').value.trim();
+    const entryTime = document.getElementById('modal-session-entry').value;
+    const exitTime = document.getElementById('modal-session-exit').value;
+
+    let localEdits = JSON.parse(localStorage.getItem(`badgeuse_edits_${auth.email}`)) || {};
+    localEdits[index] = {
+        place,
+        entryTime: entryTime ? new Date(entryTime).toISOString() : null,
+        exitTime: exitTime ? new Date(exitTime).toISOString() : null
+    };
+    localStorage.setItem(`badgeuse_edits_${auth.email}`, JSON.stringify(localEdits));
+
+    closeSessionModal();
+    processEvents();
+}
+
+function deleteSessionItem(index) {
+    if (confirm('Voulez-vous supprimer ce pointage ?')) {
+        let localEdits = JSON.parse(localStorage.getItem(`badgeuse_edits_${auth.email}`)) || {};
+        localEdits[index] = {
+            place: 'Supprimé',
+            entryTime: null,
+            exitTime: null
+        };
+        // Mark duration 0
+        let s = processedSessions.find(item => item.index === index);
+        if (s) s.durationMinutes = 0;
+
+        localStorage.setItem(`badgeuse_edits_${auth.email}`, JSON.stringify(localEdits));
+        processEvents();
+    }
+}
+
+function printOrExportPDF() {
+    window.print();
+}
+
 function updateWeeklyChart() {
     const ctx = document.getElementById('weeklyChart').getContext('2d');
-    const days = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+
+    // Group filtered sessions by day of week or date
+    const dayLabels = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
     const dailyHours = [0, 0, 0, 0, 0, 0, 0];
 
-    const now = new Date();
-    const dayOfWeek = now.getDay() === 0 ? 6 : now.getDay() - 1;
-    const monday = new Date(now);
-    monday.setDate(now.getDate() - dayOfWeek);
-    monday.setHours(0, 0, 0, 0);
-
-    processedSessions.forEach(s => {
+    filteredSessions.forEach(s => {
         const sDate = new Date(s.rawDate);
-        if (sDate >= monday) {
-            let dIndex = sDate.getDay() === 0 ? 6 : sDate.getDay() - 1;
-            dailyHours[dIndex] += s.durationMinutes / 60;
-        }
+        let dIndex = sDate.getDay() === 0 ? 6 : sDate.getDay() - 1;
+        dailyHours[dIndex] += s.durationMinutes / 60;
     });
 
     if (weeklyChartInstance) {
@@ -602,7 +793,7 @@ function updateWeeklyChart() {
     weeklyChartInstance = new Chart(ctx, {
         type: 'bar',
         data: {
-            labels: days,
+            labels: dayLabels,
             datasets: [{
                 label: 'Heures travaillées',
                 data: dailyHours,
@@ -630,7 +821,7 @@ function updateWeeklyChart() {
             scales: {
                 y: {
                     beginAtZero: true,
-                    max: 10,
+                    max: 12,
                     grid: { color: 'rgba(241, 245, 249, 1)' },
                     ticks: { font: { size: 11 } }
                 },
@@ -650,9 +841,24 @@ function formatTime(isoString) {
     return d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 }
 
+function formatDateTimeLocalDisplay(isoString) {
+    if (!isoString) return '-';
+    const d = new Date(isoString);
+    return `${d.toLocaleDateString('fr-FR')} ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
+}
+
 function formatDate(dateObj) {
     const d = new Date(dateObj);
     return d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function toDatetimeLocalString(date) {
+    const pad = (n) => n < 10 ? '0' + n : n;
+    return date.getFullYear() + '-' +
+        pad(date.getMonth() + 1) + '-' +
+        pad(date.getDate()) + 'T' +
+        pad(date.getHours()) + ':' +
+        pad(date.getMinutes());
 }
 
 function formatHoursMinutes(totalMinutes) {
