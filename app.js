@@ -1,4 +1,4 @@
-// Badgeuse Web App with Cloud-Synced Edits, Native PDF Print & Advanced Stats
+// Badgeuse Web App with Direct Google Sheet Row Updates & Native PDF Print
 
 let auth = {
     email: localStorage.getItem('badgeuse_email') || '',
@@ -62,7 +62,6 @@ function closeExportModal() {
 async function executeExportAction(actionType) {
     closeExportModal();
     if (actionType === 'download-pdf') {
-        // Direct print-to-PDF dialog for true native PDF generation
         printOrExportPDF();
     } else if (actionType === 'google-drive') {
         await shareReportFile();
@@ -264,39 +263,32 @@ function doGet(e) {
   const p = e.parameter || {};
   if (p.token !== TOKEN) return ContentService.createTextOutput(JSON.stringify({ error: 'token' }));
 
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sh = ss.getSheetByName('Presences') || ss.insertSheet('Presences');
-  const editsSh = ss.getSheetByName('Edits') || ss.insertSheet('Edits');
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Presences') || SpreadsheetApp.getActiveSpreadsheet().insertSheet('Presences');
 
   if (p.action === 'read') {
-    const rows = sh.getDataRange().getValues().slice(1).map(r => ({ time: new Date(r[0]).toISOString(), event: r[1], place: r[2] }));
-    const editsRows = editsSh.getDataRange().getValues().slice(1).map(r => ({ index: r[0], place: r[1], entryTime: r[2], exitTime: r[3] }));
-
-    const result = { events: rows, edits: editsRows };
-    return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
+    const data = sh.getDataRange().getValues();
+    const rows = data.slice(1).map((r, idx) => ({
+      rowIndex: idx + 2,
+      time: new Date(r[0]).toISOString(),
+      event: r[1],
+      place: r[2]
+    }));
+    return ContentService.createTextOutput(JSON.stringify(rows)).setMimeType(ContentService.MimeType.JSON);
   }
 
-  if (p.action === 'save_edit') {
-    const index = p.index;
-    const place = p.place || '';
-    const entryTime = p.entryTime || '';
-    const exitTime = p.exitTime || '';
-
-    const data = editsSh.getDataRange().getValues();
-    let foundRow = -1;
-    for (let i = 1; i < data.length; i++) {
-      if (String(data[i][0]) === String(index)) {
-        foundRow = i + 1;
-        break;
-      }
+  if (p.action === 'update_event') {
+    const rowIndex = parseInt(p.rowIndex);
+    if (rowIndex > 1) {
+      sh.getRange(rowIndex, 1, 1, 3).setValues([[new Date(p.time), p.event, p.place]]);
     }
+    return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+  }
 
-    if (foundRow > 0) {
-      editsSh.getRange(foundRow, 1, 1, 4).setValues([[index, place, entryTime, exitTime]]);
-    } else {
-      editsSh.appendRow([index, place, entryTime, exitTime]);
+  if (p.action === 'delete_event') {
+    const rowIndex = parseInt(p.rowIndex);
+    if (rowIndex > 1) {
+      sh.deleteRow(rowIndex);
     }
-
     return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
   }
 
@@ -523,22 +515,12 @@ async function refreshData() {
             throw new Error(data.error);
         }
 
-        if (Array.isArray(data)) {
-            rawEvents = data.sort((a, b) => new Date(a.time) - new Date(b.time));
-        } else {
-            rawEvents = (data.events || []).sort((a, b) => new Date(a.time) - new Date(b.time));
-            if (data.edits) {
-                let localEdits = {};
-                data.edits.forEach(ed => {
-                    localEdits[ed.index] = {
-                        place: ed.place,
-                        entryTime: ed.entryTime || null,
-                        exitTime: ed.exitTime || null
-                    };
-                });
-                localStorage.setItem(`badgeuse_edits_${auth.email}`, JSON.stringify(localEdits));
-            }
-        }
+        rawEvents = (data || []).map(r => ({
+            rowIndex: r.rowIndex,
+            time: r.time,
+            event: r.event,
+            place: r.place
+        })).sort((a, b) => new Date(a.time) - new Date(b.time));
 
         updateWorkplacesDropdown();
         processEvents();
@@ -591,6 +573,8 @@ function processEvents() {
             if (currentEntry) {
                 processedSessions.push({
                     index: processedSessions.length,
+                    entryEvent: currentEntry,
+                    exitEvent: null,
                     date: formatDate(currentEntry.time),
                     rawDate: new Date(currentEntry.time),
                     place: currentEntry.place || 'Bureau',
@@ -608,7 +592,6 @@ function processEvents() {
                 let diffMs = exitTime - entryTime;
                 let durationMinutes = diffMs > 0 ? Math.floor(diffMs / 60000) : 0;
 
-                // Lunch break automatic deduction check
                 if (lunchEnabled && durationMinutes > 0) {
                     const entryDate = new Date(currentEntry.time);
                     const exitDate = evTime;
@@ -640,6 +623,8 @@ function processEvents() {
 
                 processedSessions.push({
                     index: processedSessions.length,
+                    entryEvent: currentEntry,
+                    exitEvent: ev,
                     date: formatDate(entryTime),
                     rawDate: entryTime,
                     place: currentEntry.place || ev.place || 'Bureau',
@@ -652,6 +637,8 @@ function processEvents() {
             } else {
                 processedSessions.push({
                     index: processedSessions.length,
+                    entryEvent: null,
+                    exitEvent: ev,
                     date: formatDate(evTime),
                     rawDate: evTime,
                     place: ev.place || 'Bureau',
@@ -667,6 +654,8 @@ function processEvents() {
     if (currentEntry) {
         processedSessions.push({
             index: processedSessions.length,
+            entryEvent: currentEntry,
+            exitEvent: null,
             date: formatDate(new Date(currentEntry.time)),
             rawDate: new Date(currentEntry.time),
             place: currentEntry.place || 'Bureau',
@@ -676,38 +665,6 @@ function processEvents() {
             status: 'En cours'
         });
     }
-
-    let localEdits = JSON.parse(localStorage.getItem(`badgeuse_edits_${auth.email}`)) || {};
-    processedSessions.forEach(s => {
-        if (localEdits[s.index]) {
-            const ed = localEdits[s.index];
-            if (ed.place) s.place = ed.place;
-            if (ed.entryTime) {
-                s.entryTime = ed.entryTime;
-                s.date = formatDate(ed.entryTime);
-                s.rawDate = new Date(ed.entryTime);
-            }
-            if (ed.exitTime) s.exitTime = ed.exitTime;
-            if (s.entryTime && s.exitTime) {
-                const diff = new Date(s.exitTime) - new Date(s.entryTime);
-                let dur = diff > 0 ? Math.floor(diff / 60000) : 0;
-
-                if (lunchEnabled && dur > 0) {
-                    const entryDate = new Date(s.entryTime);
-                    const exitDate = new Date(s.exitTime);
-                    const midStart = new Date(entryDate);
-                    midStart.setHours(12, 0, 0, 0);
-                    const midEnd = new Date(entryDate);
-                    midEnd.setHours(14, 0, 0, 0);
-                    if (entryDate.getTime() <= (midStart.getTime() + 30*60000) && exitDate.getTime() >= (midEnd.getTime() - 30*60000)) {
-                        dur = Math.max(0, dur - lunchMinutes);
-                    }
-                }
-                s.durationMinutes = dur;
-                s.status = 'Terminé (Modifié)';
-            }
-        }
-    });
 
     processedSessions.sort((a, b) => b.rawDate - a.rawDate);
     updateUI();
@@ -839,7 +796,7 @@ function filterTable() {
     updateTable(filtered);
 }
 
-// Session Editing & Deletion with Cloud Sync
+// Session Editing & Deletion updating Google Sheet directly via rowIndex
 async function openEditSessionModal(index) {
     const s = processedSessions.find(item => item.index === index);
     if (!s) return;
@@ -861,59 +818,69 @@ async function saveSessionEdit() {
     const entryTime = document.getElementById('modal-session-entry').value;
     const exitTime = document.getElementById('modal-session-exit').value;
 
-    const entryISO = entryTime ? new Date(entryTime).toISOString() : '';
-    const exitISO = exitTime ? new Date(exitTime).toISOString() : '';
-
-    let localEdits = JSON.parse(localStorage.getItem(`badgeuse_edits_${auth.email}`)) || {};
-    localEdits[index] = {
-        place,
-        entryTime: entryISO || null,
-        exitTime: exitISO || null
-    };
-    localStorage.setItem(`badgeuse_edits_${auth.email}`, JSON.stringify(localEdits));
+    const s = processedSessions.find(item => item.index === index);
+    if (!s) return;
 
     closeSessionModal();
 
-    if (auth.url && auth.token) {
-        try {
-            const syncUrl = `${auth.url}?token=${encodeURIComponent(auth.token)}&action=save_edit&index=${index}&place=${encodeURIComponent(place)}&entryTime=${encodeURIComponent(entryISO)}&exitTime=${encodeURIComponent(exitISO)}`;
-            await fetch(syncUrl);
-        } catch (err) {
-            console.error('Erreur de synchronisation cloud de l\'édition :', err);
-        }
+    if (!auth.url || !auth.token) {
+        alert('Paramètres de connexion manquants.');
+        return;
     }
 
-    processEvents();
+    try {
+        // Update entry event in Google Sheet if exists and entryTime changed
+        if (s.entryEvent && s.entryEvent.rowIndex && entryTime) {
+            const entryISO = new Date(entryTime).toISOString();
+            const url = `${auth.url}?token=${encodeURIComponent(auth.token)}&action=update_event&rowIndex=${s.entryEvent.rowIndex}&time=${encodeURIComponent(entryISO)}&event=entree&place=${encodeURIComponent(place)}`;
+            await fetch(url);
+        }
+
+        // Update exit event in Google Sheet if exists and exitTime changed
+        if (s.exitEvent && s.exitEvent.rowIndex && exitTime) {
+            const exitISO = new Date(exitTime).toISOString();
+            const url = `${auth.url}?token=${encodeURIComponent(auth.token)}&action=update_event&rowIndex=${s.exitEvent.rowIndex}&time=${encodeURIComponent(exitISO)}&event=sortie&place=${encodeURIComponent(place)}`;
+            await fetch(url);
+        }
+
+        alert('Modification enregistrée directement dans le Google Sheet !');
+        refreshData();
+    } catch (err) {
+        console.error('Erreur lors de la modification dans le Google Sheet :', err);
+        alert('Erreur lors de la mise à jour : ' + err.message);
+    }
 }
 
 async function deleteSessionItem(index) {
-    if (confirm('Voulez-vous supprimer ce pointage ?')) {
-        let localEdits = JSON.parse(localStorage.getItem(`badgeuse_edits_${auth.email}`)) || {};
-        localEdits[index] = {
-            place: 'Supprimé',
-            entryTime: '',
-            exitTime: ''
-        };
-        let s = processedSessions.find(item => item.index === index);
-        if (s) s.durationMinutes = 0;
+    if (!confirm('Voulez-vous supprimer ce pointage du Google Sheet ?')) return;
 
-        localStorage.setItem(`badgeuse_edits_${auth.email}`, JSON.stringify(localEdits));
+    const s = processedSessions.find(item => item.index === index);
+    if (!s) return;
 
-        if (auth.url && auth.token) {
-            try {
-                const syncUrl = `${auth.url}?token=${encodeURIComponent(auth.token)}&action=save_edit&index=${index}&place=${encodeURIComponent('Supprimé')}&entryTime=&exitTime=`;
-                await fetch(syncUrl);
-            } catch (err) {
-                console.error('Erreur de synchronisation cloud de la suppression :', err);
-            }
+    if (!auth.url || !auth.token) {
+        alert('Paramètres de connexion manquants.');
+        return;
+    }
+
+    try {
+        if (s.entryEvent && s.entryEvent.rowIndex) {
+            const url = `${auth.url}?token=${encodeURIComponent(auth.token)}&action=delete_event&rowIndex=${s.entryEvent.rowIndex}`;
+            await fetch(url);
+        }
+        if (s.exitEvent && s.exitEvent.rowIndex) {
+            const url = `${auth.url}?token=${encodeURIComponent(auth.token)}&action=delete_event&rowIndex=${s.exitEvent.rowIndex}`;
+            await fetch(url);
         }
 
-        processEvents();
+        alert('Pointage supprimé du Google Sheet !');
+        refreshData();
+    } catch (err) {
+        console.error('Erreur lors de la suppression dans le Google Sheet :', err);
+        alert('Erreur lors de la suppression : ' + err.message);
     }
 }
 
-// Direct Native PDF Generation via print window
-function printOrExportPDF(downloadMode) {
+async function printOrExportPDF() {
     let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
     const found = profiles.find(p => p.email === auth.email) || {};
     const userName = found.username || found.email || '-';
@@ -954,7 +921,6 @@ function printOrExportPDF(downloadMode) {
                 .sig-box { width: 40%; border-top: 1px solid #1e293b; padding-top: 5px; height: 80px; }
                 @media print {
                     body { padding: 0; }
-                    button { display: none; }
                 }
             </style>
         </head>
@@ -1014,7 +980,7 @@ function printOrExportPDF(downloadMode) {
 }
 
 async function shareReportFile() {
-    printOrExportPDF(false);
+    printOrExportPDF();
 }
 
 function updateWeeklyChart() {
