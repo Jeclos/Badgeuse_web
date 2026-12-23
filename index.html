@@ -16,8 +16,8 @@
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
 
-    <!-- Login & Setup Wizard View (Shown if not configured) -->
-    <div id="login-view" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
+    <!-- Initial Setup Wizard View (Shown only if NO accounts exist) -->
+    <div id="setup-view" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto hidden">
         <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden flex flex-col my-8">
             <div class="p-6 bg-indigo-600 text-white text-center">
                 <div class="w-14 h-14 bg-indigo-700 rounded-2xl mx-auto flex items-center justify-center text-2xl shadow-inner mb-3">
@@ -28,16 +28,6 @@
             </div>
 
             <div class="p-6 space-y-6 max-h-[75vh] overflow-y-auto text-sm">
-                <!-- Saved Profiles Quick Selector -->
-                <div id="saved-profiles-section" class="hidden bg-slate-50 border border-slate-200 p-4 rounded-xl space-y-3">
-                    <h3 class="font-bold text-slate-800 text-xs uppercase tracking-wider"><i class="fa-solid fa-users"></i> Comptes enregistrés</h3>
-                    <p class="text-xs text-slate-500">Sélectionnez un profil existant pour vous connecter en 1 clic :</p>
-                    <div id="profiles-list" class="flex flex-wrap gap-2">
-                        <!-- Populated by JS -->
-                    </div>
-                </div>
-
-                <!-- Step-by-step foolproof guide -->
                 <div class="space-y-4">
                     <div class="bg-indigo-50 border border-indigo-100 p-4 rounded-xl space-y-2">
                         <h3 class="font-bold text-indigo-900 flex items-center gap-2"><span class="w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs">1</span> Créer votre Google Sheet</h3>
@@ -52,7 +42,6 @@
                         <p class="text-xs text-amber-700">Pour que le script soit lié à votre tableur, vous <strong>DEVEZ</strong> ouvrir l'éditeur Apps Script <u>depuis l'intérieur de votre Google Sheet</u> (menu <em>Extensions > Apps Script</em>).</p>
                     </div>
 
-                    <!-- Step 2: Dynamic Password Generator for Script -->
                     <div class="bg-indigo-50 border border-indigo-100 p-4 rounded-xl space-y-3">
                         <h3 class="font-bold text-indigo-900 flex items-center gap-2"><span class="w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs">2</span> Définir votre mot de passe secret (TOKEN)</h3>
                         <p class="text-xs text-indigo-700">Choisissez un mot de passe sécurisé. Il sera automatiquement intégré dans le code du script ci-dessous.</p>
@@ -72,8 +61,6 @@
 
                     <div class="bg-indigo-50 border border-indigo-100 p-4 rounded-xl space-y-2">
                         <h3 class="font-bold text-indigo-900 flex items-center gap-2"><span class="w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs">3</span> Copier et coller le script</h3>
-                        <p class="text-xs text-indigo-700">Dans votre Google Sheet, allez dans <strong>Extensions > Apps Script</strong>, effacez tout et collez ce code :</p>
-
                         <div class="relative">
                             <pre id="script-code-box" class="bg-slate-900 text-emerald-400 p-3 rounded-lg text-[11px] overflow-x-auto font-mono max-h-36">const TOKEN = 'VOTRE_MOT_DE_PASSE';
 
@@ -98,39 +85,63 @@ function doPost(e) { return doGet(e); }</pre>
                     <div class="bg-indigo-50 border border-indigo-100 p-4 rounded-xl space-y-2">
                         <h3 class="font-bold text-indigo-900 flex items-center gap-2"><span class="w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs">4</span> Enregistrer et Déployer</h3>
                         <ol class="list-decimal list-inside text-xs text-indigo-700 space-y-1">
-                            <li>Enregistrez le script dans Apps Script (icône disquette <i class="fa-solid fa-floppy-disk"></i> ou <code>Ctrl + S</code>).</li>
-                            <li>Cliquez sur le bouton bleu <strong>« Déployer »</strong> en haut à droite &gt; <strong>Nouveau déploiement</strong>.</li>
-                            <li>Sélectionnez le type : <strong>« Application Web »</strong>.</li>
+                            <li>Enregistrez le script dans Apps Script (<code>Ctrl + S</code>).</li>
+                            <li>Cliquez sur <strong>Déployer > Nouveau déploiement</strong> &gt; Type : <strong>Application Web</strong>.</li>
                             <li>Exécuter en tant que : <strong>Moi</strong> &bull; Qui a accès : <strong>Tout le monde</strong> (*Anyone*).</li>
-                            <li>Cliquez sur <strong>Déployer</strong>, autorisez l'accès Google, et copiez l'URL en <code>/exec</code>.</li>
+                            <li>Copiez l'URL en <code>/exec</code>.</li>
                         </ol>
                     </div>
                 </div>
 
-                <!-- Credentials Form -->
-                <form id="login-form" onsubmit="handleLogin(event)" class="border-t border-slate-200 pt-5 space-y-4">
-                    <h3 class="font-bold text-slate-800 text-sm">Connexion à l'application web</h3>
-
+                <form id="setup-form" onsubmit="handleWizardLogin(event)" class="border-t border-slate-200 pt-5 space-y-4">
+                    <h3 class="font-bold text-slate-800 text-sm">Connexion finale</h3>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <label class="block text-xs font-semibold text-slate-700 mb-1">Votre E-mail</label>
-                            <input type="email" id="login-email" required placeholder="nom@domaine.com" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                            <input type="email" id="setup-email" required placeholder="nom@domaine.com" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none">
                         </div>
                         <div>
                             <label class="block text-xs font-semibold text-slate-700 mb-1">Mot de passe secret (TOKEN)</label>
-                            <input type="password" id="login-token" required placeholder="Le même mot de passe choisi" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                            <input type="password" id="setup-token" required placeholder="Le mot de passe choisi" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none">
                         </div>
                     </div>
-
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">URL de l'Application Web Apps Script (se terminant par /exec)</label>
-                        <input type="url" id="login-url" required placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">URL de l'Application Web Apps Script (/exec)</label>
+                        <input type="url" id="setup-url" required placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none">
                     </div>
-
-                    <button type="submit" id="login-submit-btn" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-xl shadow-md transition text-sm flex items-center justify-center gap-2">
-                        <i class="fa-solid fa-check"></i> Enregistrer & Accéder à l'application
+                    <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-xl shadow-md transition text-sm flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-check"></i> Enregistrer & Accéder
                     </button>
                 </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Account Switcher Modal (Opened when clicking "Comptes") -->
+    <div id="accounts-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden flex flex-col">
+            <div class="p-5 bg-indigo-600 text-white flex justify-between items-center">
+                <h3 class="font-bold text-lg flex items-center gap-2"><i class="fa-solid fa-users"></i> Gestion des comptes</h3>
+                <button onclick="closeAccountsModal()" class="text-indigo-200 hover:text-white text-lg font-bold"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+
+            <div class="p-6 space-y-4 text-sm text-slate-700">
+                <div>
+                    <h4 class="font-bold text-slate-800 mb-2 text-xs uppercase tracking-wider">Comptes enregistrés sur cet appareil</h4>
+                    <div id="modal-profiles-list" class="space-y-2 max-h-48 overflow-y-auto">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+
+                <div class="pt-4 border-t border-slate-100 flex flex-col gap-2">
+                    <button onclick="openWizardForNewAccount()" class="w-full bg-indigo-50 hover:bg-indigo-100 text-indigo-600 font-medium py-2.5 px-4 rounded-xl transition text-sm flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-plus"></i> Ajouter un nouveau compte / Google Sheet
+                    </button>
+                </div>
+            </div>
+
+            <div class="p-4 bg-slate-50 border-t border-slate-200 flex justify-end">
+                <button onclick="closeAccountsModal()" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 font-medium rounded-lg transition text-sm">Fermer</button>
             </div>
         </div>
     </div>
@@ -156,7 +167,7 @@ function doPost(e) { return doGet(e); }</pre>
                     <button onclick="openHelpModal()" class="bg-indigo-700 hover:bg-indigo-800 text-white px-3.5 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 shadow-sm" title="Guide & URLs d'automatisation">
                         <i class="fa-solid fa-book"></i> Guide & URLs
                     </button>
-                    <button onclick="handleLogout()" class="bg-indigo-800 hover:bg-rose-600 text-indigo-100 hover:text-white px-3.5 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 shadow-sm" title="Changer de compte">
+                    <button onclick="openAccountsModal()" class="bg-indigo-800 hover:bg-indigo-900 text-white px-3.5 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 shadow-sm" title="Changer de compte">
                         <i class="fa-solid fa-users"></i> Comptes
                     </button>
                 </div>
@@ -301,7 +312,6 @@ function doPost(e) { return doGet(e); }</pre>
             </div>
 
             <div class="p-6 overflow-y-auto space-y-6 text-sm text-slate-700">
-                <!-- Platform Tab Selector -->
                 <div class="flex border-b border-slate-200">
                     <button onclick="switchTab('ios')" id="tab-ios" class="flex-1 py-3 text-center font-bold text-sm border-b-2 border-indigo-600 text-indigo-600 transition flex items-center justify-center gap-2">
                         <i class="fa-brands fa-apple text-base"></i> iPhone (iOS)
@@ -311,10 +321,8 @@ function doPost(e) { return doGet(e); }</pre>
                     </button>
                 </div>
 
-                <!-- URLs Section (Common) -->
                 <div class="space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
                     <h4 class="font-bold text-slate-800 text-xs uppercase tracking-wider"><i class="fa-solid fa-link"></i> Vos URLs personnelles pré-remplies</h4>
-
                     <div>
                         <label class="block text-xs font-semibold text-slate-600 mb-1">URL Arrivée (Entrée)</label>
                         <div class="flex gap-2">
@@ -324,7 +332,6 @@ function doPost(e) { return doGet(e); }</pre>
                             </button>
                         </div>
                     </div>
-
                     <div>
                         <label class="block text-xs font-semibold text-slate-600 mb-1">URL Départ (Sortie)</label>
                         <div class="flex gap-2">
@@ -336,7 +343,6 @@ function doPost(e) { return doGet(e); }</pre>
                     </div>
                 </div>
 
-                <!-- iOS Instructions Panel -->
                 <div id="panel-ios" class="space-y-3 text-xs leading-relaxed">
                     <h4 class="font-bold text-indigo-900 text-sm flex items-center gap-2">
                         <i class="fa-solid fa-mobile-screen-button text-indigo-600"></i> Guide complet configuration iPhone (Raccourcis)
@@ -345,16 +351,15 @@ function doPost(e) { return doGet(e); }</pre>
                         <li>Ouvrez l'application native <strong>Raccourcis</strong> sur votre iPhone.</li>
                         <li>Allez dans l'onglet <strong>Automatisation</strong> en bas de l'écran, puis touchez le <strong>+</strong> en haut à droite.</li>
                         <li>Choisissez <strong>Lieu</strong>. Sélectionnez votre position de travail et définissez un rayon d'environ <strong>100 mètres</strong>.</li>
-                        <li>Cochez <strong>Quand j'arrive</strong>, puis sélectionnez <strong>Exécuter immédiatement</strong> (très important) et décochez <em>Notifier lors de l'exécution</em>. Touchez <em>Suivant</em>.</li>
+                        <li>Cochez <strong>Quand j'arrive</strong>, puis sélectionnez <strong>Exécuter immédiatement</strong> et décochez <em>Notifier lors de l'exécution</em>. Touchez <em>Suivant</em>.</li>
                         <li>Touchez <strong>Nouvelle automatisation vide</strong>.</li>
                         <li>Appuyez sur <strong>Ajouter une action</strong>, recherchez et sélectionnez <strong>Obtenir le contenu de l'URL</strong>.</li>
                         <li>Dans le champ URL, <strong>collez l'URL Arrivée</strong> copiée ci-dessus.</li>
                         <li>Touchez <strong>Terminé</strong>.</li>
-                        <li>*Répétez l'opération* pour le départ en créant une seconde automatisation sur le <strong>Lieu</strong> avec <strong>Quand je pars</strong> et l'<strong>URL Départ</strong>.</li>
+                        <li>*Répétez l'opération* pour le départ avec <strong>Quand je pars</strong> et l'<strong>URL Départ</strong>.</li>
                     </ol>
                 </div>
 
-                <!-- Android Instructions Panel -->
                 <div id="panel-android" class="space-y-3 text-xs leading-relaxed hidden">
                     <h4 class="font-bold text-indigo-900 text-sm flex items-center gap-2">
                         <i class="fa-solid fa-robot text-emerald-600"></i> Guide complet configuration Android (MacroDroid)
@@ -362,15 +367,10 @@ function doPost(e) { return doGet(e); }</pre>
                     <ol class="list-decimal list-inside space-y-2 text-slate-600">
                         <li>Téléchargez l'application gratuite <strong>MacroDroid</strong> sur le Play Store.</li>
                         <li>Ouvrez l'app, allez dans l'onglet <strong>Macros</strong> et touchez <strong>+</strong> pour ajouter une macro.</li>
-                        <li><strong>Déclencheur :</strong> Appuyez sur <em>Lieu</em> &gt; <strong>Zone de géolocalisation</strong> &gt; Sélectionnez l'emplacement de votre lieu de travail sur la carte et choisissez <strong>Entrée de zone</strong>.</li>
-                        <li><strong>Actions :</strong> Appuyez sur <em>Connectivité</em> &gt; <strong>Requête HTTP (HTTP Get)</strong>.
-                            <ul class="list-disc list-inside pl-4 mt-1 space-y-0.5">
-                                <li>Méthode : <strong>GET</strong></li>
-                                <li>URL : <strong>Collez l'URL Arrivée</strong> copiée ci-dessus.</li>
-                            </ul>
-                        </li>
+                        <li><strong>Déclencheur :</strong> Appuyez sur <em>Lieu</em> &gt; <strong>Zone de géolocalisation</strong> &gt; Sélectionnez l'emplacement de travail et choisissez <strong>Entrée de zone</strong>.</li>
+                        <li><strong>Actions :</strong> Appuyez sur <em>Connectivité</em> &gt; <strong>Requête HTTP (HTTP Get)</strong> &gt; Collez l'<strong>URL Arrivée</strong>.</li>
                         <li>Donnez un nom à votre macro (ex: <em>Arrivée Bureau</em>) et sauvegardez.</li>
-                        <li>*Répétez l'opération* pour créer une seconde macro avec le déclencheur <strong>Sortie de zone</strong> et l'<strong>URL Départ</strong>.</li>
+                        <li>*Répétez l'opération* pour créer une seconde macro avec <strong>Sortie de zone</strong> et l'<strong>URL Départ</strong>.</li>
                     </ol>
                 </div>
             </div>
@@ -381,7 +381,7 @@ function doPost(e) { return doGet(e); }</pre>
         </div>
     </div>
 
-    <!-- Application Script with Cache Buster v6 -->
-    <script src="app.js?v=6"></script>
+    <!-- Application Script with Cache Buster v10 -->
+    <script src="app.js?v=10"></script>
 </body>
 </html>

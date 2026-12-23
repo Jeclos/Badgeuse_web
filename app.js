@@ -1,4 +1,4 @@
-// Badgeuse Web App with Multi-Account Profile Switcher & Guided Setup
+// Badgeuse Web App with Multi-Account Profile Switcher & Dedicated Accounts Modal
 
 let auth = {
     email: localStorage.getItem('badgeuse_email') || '',
@@ -16,59 +16,71 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 function checkAuthState() {
-    const loginView = document.getElementById('login-view');
+    const setupView = document.getElementById('setup-view');
     const dashboard = document.getElementById('app-dashboard');
 
-    renderSavedProfiles();
-
     if (auth.email && auth.token && auth.url) {
-        loginView.classList.add('hidden');
+        setupView.classList.add('hidden');
         dashboard.classList.remove('hidden');
         document.getElementById('user-email-display').textContent = auth.email;
         refreshData();
     } else {
-        loginView.classList.remove('hidden');
-        dashboard.classList.add('hidden');
-        if (auth.email) document.getElementById('login-email').value = auth.email;
-        if (auth.token) {
-            document.getElementById('login-token').value = auth.token;
-            document.getElementById('gen-token').value = auth.token;
-            document.getElementById('gen-token-confirm').value = auth.token;
+        // If no credentials configured at all, show setup wizard. Otherwise show dashboard with profiles if needed.
+        let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
+        if (profiles.length > 0) {
+            // Default to first profile if none active
+            selectProfile(profiles[0].email);
+        } else {
+            setupView.classList.remove('hidden');
+            dashboard.classList.add('hidden');
+            updateGeneratedScript();
         }
-        if (auth.url) document.getElementById('login-url').value = auth.url;
-        updateGeneratedScript();
     }
 }
 
-function renderSavedProfiles() {
-    const profilesSection = document.getElementById('saved-profiles-section');
-    const profilesList = document.getElementById('profiles-list');
+function openAccountsModal() {
+    renderModalProfiles();
+    document.getElementById('accounts-modal').classList.remove('hidden');
+}
+
+function closeAccountsModal() {
+    document.getElementById('accounts-modal').classList.add('hidden');
+}
+
+function renderModalProfiles() {
+    const list = document.getElementById('modal-profiles-list');
     let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
 
     if (profiles.length === 0) {
-        profilesSection.classList.add('hidden');
+        list.innerHTML = `<p class="text-xs text-slate-400">Aucun autre compte enregistré.</p>`;
         return;
     }
 
-    profilesSection.classList.remove('hidden');
-    profilesList.innerHTML = profiles.map(p => `
-        <button type="button" onclick="selectProfile('${p.email}')" class="bg-white hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-slate-700 px-3 py-2 rounded-xl text-xs font-medium transition flex items-center gap-2 shadow-sm">
-            <i class="fa-solid fa-user-circle text-indigo-600"></i>
-            <span>${p.email}</span>
-        </button>
-    `).join('');
+    list.innerHTML = profiles.map(p => {
+        const isCurrent = p.email === auth.email;
+        const activeClass = isCurrent ? 'bg-indigo-50 border-indigo-300 text-indigo-900 font-bold' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50';
+        return `
+            <div class="flex items-center justify-between p-3 rounded-xl border ${activeClass} transition shadow-sm">
+                <div class="flex items-center gap-2 truncate">
+                    <i class="fa-solid fa-user-circle text-lg ${isCurrent ? 'text-indigo-600' : 'text-slate-400'}"></i>
+                    <div class="truncate">
+                        <p class="text-xs font-semibold truncate">${p.email}</p>
+                        <p class="text-[10px] text-slate-400 truncate">${p.url}</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    ${!isCurrent ? `<button onclick="selectProfile('${p.email}'); closeAccountsModal();" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs px-3 py-1.5 rounded-lg font-medium transition whitespace-nowrap">Sélectionner</button>` : `<span class="text-xs text-emerald-600 font-bold px-2">Actif</span>`}
+                    <button onclick="deleteProfile('${p.email}')" class="text-slate-400 hover:text-rose-600 p-1.5 transition" title="Supprimer"><i class="fa-solid fa-trash-can"></i></button>
+                </div>
+            </div>
+        `;
+    }).join('');
 }
 
 function selectProfile(email) {
     let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
     const found = profiles.find(p => p.email === email);
     if (found) {
-        document.getElementById('login-email').value = found.email;
-        document.getElementById('login-token').value = found.token;
-        document.getElementById('login-url').value = found.url;
-        document.getElementById('gen-token').value = found.token;
-        document.getElementById('gen-token-confirm').value = found.token;
-
         auth.email = found.email;
         auth.token = found.token;
         auth.url = found.url;
@@ -81,11 +93,32 @@ function selectProfile(email) {
     }
 }
 
+function deleteProfile(email) {
+    if (confirm(`Voulez-vous supprimer le compte ${email} ?`)) {
+        let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
+        profiles = profiles.filter(p => p.email !== email);
+        localStorage.setItem('badgeuse_profiles', JSON.stringify(profiles));
+
+        if (auth.email === email) {
+            localStorage.removeItem('badgeuse_email');
+            localStorage.removeItem('badgeuse_token');
+            localStorage.removeItem('badgeuse_url');
+            auth = { email: '', token: '', url: '' };
+        }
+        renderModalProfiles();
+        checkAuthState();
+    }
+}
+
+function openWizardForNewAccount() {
+    closeAccountsModal();
+    document.getElementById('setup-view').classList.remove('hidden');
+}
+
 function updateGeneratedScript() {
     const t1 = document.getElementById('gen-token').value;
     const t2 = document.getElementById('gen-token-confirm').value;
     const warning = document.getElementById('token-match-warning');
-    const loginToken = document.getElementById('login-token');
 
     let activeToken = 'VOTRE_MOT_DE_PASSE';
 
@@ -95,7 +128,6 @@ function updateGeneratedScript() {
         } else {
             warning.classList.add('hidden');
             activeToken = t1;
-            loginToken.value = t1;
         }
     }
 
@@ -135,11 +167,11 @@ function copyScriptCode() {
     });
 }
 
-function handleLogin(event) {
+function handleWizardLogin(event) {
     event.preventDefault();
-    const email = document.getElementById('login-email').value.trim();
-    const token = document.getElementById('login-token').value.trim();
-    const url = document.getElementById('login-url').value.trim();
+    const email = document.getElementById('setup-email').value.trim();
+    const token = document.getElementById('setup-token').value.trim();
+    const url = document.getElementById('setup-url').value.trim();
 
     if (!email || !token || !url) {
         alert('Veuillez remplir tous les champs.');
@@ -163,14 +195,8 @@ function handleLogin(event) {
     auth.token = token;
     auth.url = url;
 
+    document.getElementById('setup-view').classList.add('hidden');
     checkAuthState();
-}
-
-function handleLogout() {
-    if (confirm('Voulez-vous changer de compte ou modifier vos paramètres ?')) {
-        auth = { email: '', token: '', url: '' };
-        checkAuthState();
-    }
 }
 
 function openHelpModal() {
