@@ -1,4 +1,4 @@
-// Badgeuse Web App with Bulletproof PDF Fallback & Cloud-Synced Edits
+// Badgeuse Web App with Iframe Printing (No about:blank), jsPDF & Cloud-Synced Edits
 
 let auth = {
     email: localStorage.getItem('badgeuse_email') || '',
@@ -77,7 +77,7 @@ async function executeExportAction(actionType) {
     }
 }
 
-// Bulletproof PDF Generation with automatic HTML Fallback
+// Generate True PDF using jsPDF (Universal Android, iOS & PC compatibility)
 async function generateAndSavePDF() {
     let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
     const found = profiles.find(p => p.email === auth.email) || {};
@@ -180,14 +180,13 @@ async function generateAndSavePDF() {
             return;
         }
     } catch (err) {
-        console.warn('Erreur jsPDF, bascule vers impression/PDF natif :', err);
+        console.warn('Erreur jsPDF, bascule vers impression iframe :', err);
     }
 
-    // Fallback: Open clean printable window where user can save as PDF
     printReportDirectly();
 }
 
-// Pure Print Function
+// Pure Print Function using hidden iframe (No about:blank popup blocker issue on Android)
 function printReportDirectly() {
     let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
     const found = profiles.find(p => p.email === auth.email) || {};
@@ -252,21 +251,32 @@ function printReportDirectly() {
                 <div class="sig-box">Signature du Salarié :</div>
                 <div class="sig-box">Signature de l'Employeur :</div>
             </div>
-            <script>
-                window.onload = function() { setTimeout(function() { window.print(); }, 300); };
-            </script>
         </body>
         </html>
     `;
 
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
-        alert('Veuillez autoriser les fenêtres pop-up.');
-        return;
-    }
-    printWindow.document.write(htmlContent);
-    printWindow.document.close();
-    printWindow.focus();
+    const existingIframe = document.getElementById('print-iframe');
+    if (existingIframe) existingIframe.remove();
+
+    const iframe = document.createElement('iframe');
+    iframe.id = 'print-iframe';
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentWindow.document;
+    doc.open();
+    doc.write(htmlContent);
+    doc.close();
+
+    setTimeout(() => {
+        iframe.contentWindow.focus();
+        iframe.contentWindow.print();
+    }, 500);
 }
 
 function toggleLunchInputs(checkbox) {
@@ -852,16 +862,16 @@ function processEvents() {
 
     if (currentEntry) {
         processedSessions.push({
-                    index: processedSessions.length,
-                    entryEvent: currentEntry,
-                    exitEvent: null,
-                    date: formatDate(new Date(currentEntry.time)),
-                    rawDate: new Date(currentEntry.time),
-                    place: currentEntry.place || 'Bureau',
-                    entryTime: currentEntry.time,
-                    exitTime: null,
-                    durationMinutes: 0,
-                    status: 'En cours'
+            index: processedSessions.length,
+            entryEvent: currentEntry,
+            exitEvent: null,
+            date: formatDate(new Date(currentEntry.time)),
+            rawDate: new Date(currentEntry.time),
+            place: currentEntry.place || 'Bureau',
+            entryTime: currentEntry.time,
+            exitTime: null,
+            durationMinutes: 0,
+            status: 'En cours'
         });
     }
 
