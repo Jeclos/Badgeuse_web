@@ -1,4 +1,4 @@
-// Badgeuse Web App with Separated Save (PDF) and Print Actions, Cloud-Synced Edits & Advanced Stats
+// Badgeuse Web App with Universal PDF Download & Cloud-Synced Edits
 
 let auth = {
     email: localStorage.getItem('badgeuse_email') || '',
@@ -52,6 +52,16 @@ function closeAccountsModal() {
 }
 
 function openExportModal() {
+    // On iOS, we can hide the redundant print button since save/share covers everything
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+    const printBtnContainer = document.getElementById('print-button-container');
+    if (printBtnContainer) {
+        if (isIOS) {
+            printBtnContainer.classList.add('hidden');
+        } else {
+            printBtnContainer.classList.remove('hidden');
+        }
+    }
     document.getElementById('export-options-modal').classList.remove('hidden');
 }
 
@@ -68,7 +78,7 @@ async function executeExportAction(actionType) {
     }
 }
 
-// Generate True PDF using jsPDF
+// Generate True PDF using jsPDF (Universal Android, iOS & PC compatibility)
 async function generateAndSavePDF() {
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF();
@@ -156,7 +166,7 @@ async function generateAndSavePDF() {
     const fileName = `Rapport_Presence_${userName.replace(/\s+/g, '_')}_${startStr.replace(/\//g, '-')}_au_${endStr.replace(/\//g, '-')}.pdf`;
     const pdfFile = new File([pdfBlob], fileName, { type: "application/pdf" });
 
-    // Smartphone: Use native share menu (Drive, WhatsApp, Files, etc.)
+    // Try Web Share API (iOS / supported Android browsers)
     if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
         try {
             await navigator.share({
@@ -166,11 +176,11 @@ async function generateAndSavePDF() {
             });
             return;
         } catch (err) {
-            if (err.name !== 'AbortError') console.error('Partage annulé ou erreur:', err);
+            if (err.name !== 'AbortError') console.error('Partage annulé:', err);
         }
     }
 
-    // Computer / Fallback: Direct local download
+    // Universal Fallback for Android & PC: Direct PDF download
     doc.save(fileName);
 }
 

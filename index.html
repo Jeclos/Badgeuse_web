@@ -266,34 +266,34 @@ function doPost(e) { return doGet(e); }</pre>
         </div>
     </div>
 
-    <!-- Export Options Modal (Separated Print vs Save PDF) -->
+    <!-- Export Options Modal (Optimized for iOS & Android & PC) -->
     <div id="export-options-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
         <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden flex flex-col">
             <div class="p-5 bg-indigo-600 text-white flex justify-between items-center">
-                <h3 class="font-bold text-lg flex items-center gap-2"><i class="fa-solid fa-file-pdf"></i> Impression ou Sauvegarde PDF</h3>
+                <h3 class="font-bold text-lg flex items-center gap-2"><i class="fa-solid fa-file-pdf"></i> Export PDF & Impression</h3>
                 <button onclick="closeExportModal()" class="text-indigo-200 hover:text-white text-lg font-bold"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="p-6 space-y-3 text-sm text-slate-700">
-                <p class="text-xs text-slate-500 mb-4">Choisissez l'action souhaitée :</p>
+                <p class="text-xs text-slate-500 mb-2">Choisissez l'action souhaitée :</p>
 
-                <button onclick="executeExportAction('save-pdf')" class="w-full bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-medium p-3 rounded-xl transition text-left flex items-center gap-3">
+                <button onclick="executeExportAction('save-pdf')" class="w-full bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-medium p-3.5 rounded-xl transition text-left flex items-center gap-3 shadow-sm">
                     <div class="w-10 h-10 rounded-lg bg-indigo-600 text-white flex items-center justify-center text-lg"><i class="fa-solid fa-download"></i></div>
                     <div>
-                        <p class="font-bold text-xs">Sauvegarder en PDF</p>
-                        <p class="text-[11px] text-slate-500">Sur smartphone : ouvre le menu de partage (Drive, WhatsApp, Fichiers...). Sur PC : télécharge le PDF.</p>
+                        <p class="font-bold text-xs">Exporter / Sauvegarder en PDF</p>
+                        <p class="text-[11px] text-slate-500">Idéal sur smartphone (partage vers Drive, WhatsApp...) et PC (téléchargement).</p>
                     </div>
                 </button>
 
-                <button onclick="executeExportAction('print')" class="w-full bg-slate-50 hover:bg-slate-100 text-slate-700 font-medium p-3 rounded-xl transition text-left flex items-center gap-3">
+                <button id="print-button-container" onclick="executeExportAction('print')" class="w-full bg-slate-50 hover:bg-slate-100 text-slate-700 font-medium p-3.5 rounded-xl transition text-left flex items-center gap-3 shadow-sm">
                     <div class="w-10 h-10 rounded-lg bg-slate-600 text-white flex items-center justify-center text-lg"><i class="fa-solid fa-print"></i></div>
                     <div>
-                        <p class="font-bold text-xs">Imprimer (Impression pure)</p>
-                        <p class="text-[11px] text-slate-500">Envoie directement vers l'imprimante</p>
+                        <p class="font-bold text-xs">Imprimer (PC)</p>
+                        <p class="text-[11px] text-slate-500">Envoie directement vers l'imprimante (PC)</p>
                     </div>
                 </button>
             </div>
             <div class="p-4 bg-slate-50 border-t border-slate-200 flex justify-end">
-                <button onclick="closeExportModal()" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 font-medium rounded-lg transition text-sm">Annuler</button>
+                <button onclick="closeExportModal()" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 font-medium rounded-lg transition text-sm">Fermer</button>
             </div>
         </div>
     </div>
@@ -426,7 +426,7 @@ function doPost(e) { return doGet(e); }</pre>
                             <input type="date" id="custom-end" onchange="updateStatistics()" class="px-2 py-1.5 text-xs border border-slate-200 rounded-lg">
                         </div>
                         <button onclick="openExportModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs px-4 py-2 rounded-xl font-medium transition shadow-sm flex items-center gap-2" title="Sauvegarder ou Imprimer le rapport PDF">
-                            <i class="fa-solid fa-file-pdf"></i> PDF & Impression
+                            <i class="fa-solid fa-file-pdf"></i> Exporter / PDF
                         </button>
                     </div>
                 </div>
@@ -551,7 +551,7 @@ function doPost(e) { return doGet(e); }</pre>
                         <li><strong>Déclencheur :</strong> Appuyez sur <em>Lieu</em> &gt; <strong>Zone de géolocalisation</strong> &gt; Sélectionnez l'emplacement de travail et choisissez <strong>Entrée de zone</strong>.</li>
                         <li><strong>Actions :</strong> Appuyez sur <em>Connectivité</em> &gt; <strong>Requête HTTP (HTTP Get)</strong> &gt; Collez l'<strong>URL Arrivée</strong>.</li>
                         <li>Donnez un nom à votre macro (ex: <em>Arrivée Bureau</em>) et sauvegardez.</li>
-                        <li>*Répétez l'opération* pour create une seconde macro avec <strong>Sortie de zone</strong> et l'<strong>URL Départ</strong>.</li>
+                        <li>*Répétez l'opération* pour créer une seconde macro avec <strong>Sortie de zone</strong> et l'<strong>URL Départ</strong>.</li>
                     </ol>
                 </div>
             </div>
@@ -562,7 +562,7 @@ function doPost(e) { return doGet(e); }</pre>
         </div>
     </div>
 
-    <!-- Application Script with Cache Buster v28 -->
-    <script src="app.js?v=28"></script>
+    <!-- Application Script with Cache Buster v30 -->
+    <script src="app.js?v=30"></script>
 </body>
 </html>
