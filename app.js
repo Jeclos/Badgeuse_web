@@ -1,4 +1,4 @@
-// Badgeuse Web App with Robust PDF Blob Viewer & Cloud-Synced Edits
+// Badgeuse Web App with Universal Direct PDF Download & Cloud-Synced Edits
 
 let auth = {
     email: localStorage.getItem('badgeuse_email') || '',
@@ -77,7 +77,7 @@ async function executeExportAction(actionType) {
     }
 }
 
-// Generate True PDF and open in viewer / download
+// Generate True PDF and trigger direct download / share
 async function generateAndSavePDF() {
     let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
     const found = profiles.find(p => p.email === auth.email) || {};
@@ -160,15 +160,24 @@ async function generateAndSavePDF() {
             doc.rect(110, y + 5, 80, 25);
 
             const pdfBlob = doc.output("blob");
-            const blobUrl = URL.createObjectURL(pdfBlob);
+            const fileName = `Rapport_Presence_${userName.replace(/\s+/g, '_')}_${startStr.replace(/\//g, '-')}_au_${endStr.replace(/\//g, '-')}.pdf`;
+            const pdfFile = new File([pdfBlob], fileName, { type: "application/pdf" });
 
-            // Open PDF in new tab/viewer (Android, iOS & PC native viewer with download button)
-            const win = window.open(blobUrl, '_blank');
-            if (!win) {
-                // Fallback direct download if popup blocked
-                const fileName = `Rapport_Presence_${userName.replace(/\s+/g, '_')}_${startStr.replace(/\//g, '-')}_au_${endStr.replace(/\//g, '-')}.pdf`;
-                doc.save(fileName);
+            if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+                try {
+                    await navigator.share({
+                        files: [pdfFile],
+                        title: 'Rapport de Présence',
+                        text: `Rapport de temps de présence (${periodSummary})`
+                    });
+                    return;
+                } catch (err) {
+                    if (err.name !== 'AbortError') console.error('Partage annulé:', err);
+                }
             }
+
+            // Universal direct download fallback for Android & PC
+            doc.save(fileName);
             return;
         }
     } catch (err) {
