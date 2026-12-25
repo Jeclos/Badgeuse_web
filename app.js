@@ -1,9 +1,10 @@
-// Badgeuse Web App with Robust PWA Download Fallback & Cloud-Synced Edits
+// Badgeuse Web App with Dual Mode (Centralized vs Independent), PDF Download & Cloud-Synced Edits
 
 let auth = {
     email: localStorage.getItem('badgeuse_email') || '',
     token: localStorage.getItem('badgeuse_token') || '',
-    url: localStorage.getItem('badgeuse_url') || ''
+    url: localStorage.getItem('badgeuse_url') || '',
+    mode: localStorage.getItem('badgeuse_mode') || 'independent' // 'central' or 'independent'
 };
 
 let rawEvents = [];
@@ -26,7 +27,7 @@ function checkAuthState() {
     if (auth.email && auth.token && auth.url) {
         setupView.classList.add('hidden');
         dashboard.classList.remove('hidden');
-        document.getElementById('user-email-display').textContent = auth.email;
+        document.getElementById('user-email-display').textContent = `${auth.email} (${auth.mode === 'central' ? 'Serveur Central' : 'Indépendant'})`;
         refreshData();
     } else {
         let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
@@ -38,6 +39,98 @@ function checkAuthState() {
             updateGeneratedScript();
         }
     }
+}
+
+function switchSetupMode(mode) {
+    const tabCentral = document.getElementById('mode-tab-central');
+    const tabIndependent = document.getElementById('mode-tab-independent');
+    const panelCentral = document.getElementById('setup-panel-central');
+    const panelIndependent = document.getElementById('setup-panel-independent');
+
+    if (mode === 'central') {
+        tabCentral.className = 'flex-1 py-3 text-center font-bold text-xs border-b-2 border-indigo-600 text-indigo-600 transition flex items-center justify-center gap-2';
+        tabIndependent.className = 'flex-1 py-3 text-center font-bold text-xs border-b-2 border-transparent text-slate-400 hover:text-slate-600 transition flex items-center justify-center gap-2';
+        panelCentral.classList.remove('hidden');
+        panelIndependent.classList.add('hidden');
+    } else {
+        tabIndependent.className = 'flex-1 py-3 text-center font-bold text-xs border-b-2 border-indigo-600 text-indigo-600 transition flex items-center justify-center gap-2';
+        tabCentral.className = 'flex-1 py-3 text-center font-bold text-xs border-b-2 border-transparent text-slate-400 hover:text-slate-600 transition flex items-center justify-center gap-2';
+        panelIndependent.classList.remove('hidden');
+        panelCentral.classList.add('hidden');
+    }
+}
+
+async function handleCentralLogin(event) {
+    event.preventDefault();
+    const url = document.getElementById('central-url').value.trim();
+    const email = document.getElementById('central-email').value.trim();
+    const token = document.getElementById('central-token').value.trim();
+
+    if (!url || !email || !token) {
+        alert('Veuillez remplir tous les champs.');
+        return;
+    }
+
+    try {
+        const checkUrl = `${url}?action=login&email=${encodeURIComponent(email)}&token=${encodeURIComponent(token)}`;
+        const response = await fetch(checkUrl);
+        const result = await response.json();
+
+        if (result.error) {
+            throw new Error(result.error);
+        }
+
+        saveAuthAndLogin(email, token, url, 'central');
+    } catch (err) {
+        alert('Erreur de connexion : ' + err.message + '\nVérifiez l\'URL du serveur central et vos identifiants.');
+    }
+}
+
+async function handleCentralRegister() {
+    const url = document.getElementById('central-url').value.trim();
+    const email = document.getElementById('central-email').value.trim();
+    const token = document.getElementById('central-token').value.trim();
+
+    if (!url || !email || !token) {
+        alert('Veuillez remplir l\'URL du serveur, votre e-mail et choisir un mot de passe.');
+        return;
+    }
+
+    try {
+        const regUrl = `${url}?action=register&email=${encodeURIComponent(email)}&token=${encodeURIComponent(token)}`;
+        const response = await fetch(regUrl);
+        const result = await response.json();
+
+        if (result.error) {
+            throw new Error(result.error);
+        }
+
+        alert('Compte créé avec succès ! Connexion en cours...');
+        saveAuthAndLogin(email, token, url, 'central');
+    } catch (err) {
+        alert('Erreur lors de la création du compte : ' + err.message);
+    }
+}
+
+function saveAuthAndLogin(email, token, url, mode) {
+    auth.email = email;
+    auth.token = token;
+    auth.url = url;
+    auth.mode = mode;
+
+    localStorage.setItem('badgeuse_email', email);
+    localStorage.setItem('badgeuse_token', token);
+    localStorage.setItem('badgeuse_url', url);
+    localStorage.setItem('badgeuse_mode', mode);
+
+    let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
+    if (!profiles.some(p => p.email === email)) {
+        profiles.push({ email, token, url, mode, username: email, employer: 'Mon Employeur', address: '', lunchEnabled: false, lunchDuration: 45 });
+        localStorage.setItem('badgeuse_profiles', JSON.stringify(profiles));
+    }
+
+    document.getElementById('setup-view').classList.add('hidden');
+    checkAuthState();
 }
 
 function openAccountsModal() {
@@ -77,7 +170,7 @@ async function executeExportAction(actionType) {
     }
 }
 
-// Generate True PDF with robust Android PWA download fallback
+// Generate True PDF
 async function generateAndSavePDF() {
     let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
     const found = profiles.find(p => p.email === auth.email) || {};
@@ -163,7 +256,6 @@ async function generateAndSavePDF() {
             const fileName = `Rapport_Presence_${userName.replace(/\s+/g, '_')}_${startStr.replace(/\//g, '-')}_au_${endStr.replace(/\//g, '-')}.pdf`;
             const pdfFile = new File([pdfBlob], fileName, { type: "application/pdf" });
 
-            // Try Web Share API first (iOS / supported Android browsers)
             if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
                 try {
                     await navigator.share({
@@ -173,11 +265,10 @@ async function generateAndSavePDF() {
                     });
                     return;
                 } catch (err) {
-                    if (err.name !== 'AbortError') console.log('Partage non disponible, bascule téléchargement direct.');
+                    if (err.name !== 'AbortError') console.log('Partage non disponible');
                 }
             }
 
-            // Fallback: Programmatic direct download (works inside Android PWA mode & Firefox)
             const blobUrl = URL.createObjectURL(pdfBlob);
             const a = document.createElement('a');
             a.href = blobUrl;
@@ -189,14 +280,14 @@ async function generateAndSavePDF() {
             return;
         }
     } catch (err) {
-        console.warn('Erreur jsPDF, bascule vers impression iframe :', err);
+        console.warn('Erreur jsPDF :', err);
     }
 
     printReportDirectly();
 }
 
-// Pure Print Function using hidden iframe
 function printReportDirectly() {
+    // Hidden iframe print
     let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
     const found = profiles.find(p => p.email === auth.email) || {};
     const userName = found.username || found.email || '-';
@@ -222,44 +313,15 @@ function printReportDirectly() {
     const htmlContent = `
         <!DOCTYPE html>
         <html>
-        <head>
-            <title>Impression - ${userName}</title>
-            <style>
-                body { font-family: Arial, sans-serif; padding: 20px; color: #1e293b; }
-                h1 { text-align: center; font-size: 18px; margin-bottom: 5px; }
-                .period { text-align: center; font-size: 14px; font-weight: bold; color: #4f46e5; margin-bottom: 20px; }
-                .grid { display: flex; justify-content: space-between; margin-bottom: 20px; background: #f8fafc; padding: 15px; border-radius: 8px; font-size: 12px; }
-                .total { font-size: 14px; font-weight: bold; margin-bottom: 15px; }
-                table { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 30px; }
-                th { background: #f1f5f9; border: 1px solid #cbd5e1; padding: 8px; text-align: left; }
-                td { border: 1px solid #cbd5e1; padding: 6px; }
-                .signatures { display: flex; justify-content: space-between; margin-top: 40px; font-size: 12px; }
-                .sig-box { width: 40%; border-top: 1px solid #1e293b; padding-top: 5px; height: 80px; }
-                @media print { body { padding: 0; } }
-            </style>
-        </head>
+        <head><title>Impression - ${userName}</title></head>
         <body>
             <h1>RAPPORT DE TEMPS DE PRÉSENCE</h1>
-            <div class="period">${periodSummary}</div>
-            <div class="grid">
-                <div>
-                    <strong>SALARIÉ :</strong><br>${userName}<br>${userEmail}
-                </div>
-                <div>
-                    <strong>EMPLOYEUR :</strong><br>${employerName}<br>${employerAddress}
-                </div>
-            </div>
-            <div class="total">Total heures : <span style="color: #4f46e5;">${totalHours}</span></div>
-            <table>
-                <thead>
-                    <tr><th>Date</th><th>Lieu</th><th>Arrivée</th><th>Départ</th><th>Durée</th></tr>
-                </thead>
+            <div style="text-align:center; font-weight:bold; color:#4f46e5; margin-bottom:20px;">${periodSummary}</div>
+            <table width="100%" border="1" cellspacing="0" cellpadding="6" style="border-collapse:collapse; font-size:12px;">
+                <thead><tr style="background:#f1f5f9;"><th>Date</th><th>Lieu</th><th>Arrivée</th><th>Départ</th><th>Durée</th></tr></thead>
                 <tbody>${rowsHtml}</tbody>
             </table>
-            <div class="signatures">
-                <div class="sig-box">Signature du Salarié :</div>
-                <div class="sig-box">Signature de l'Employeur :</div>
-            </div>
+            <script>window.onload = function() { setTimeout(function() { window.print(); }, 300); };</script>
         </body>
         </html>
     `;
@@ -390,7 +452,7 @@ function handleEditProfile(event) {
 
     let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
     profiles = profiles.filter(p => p.email !== editingEmail);
-    profiles.push({ email: newEmail, token: newToken, url: newUrl, username, employer, address, lunchEnabled, lunchDuration });
+    profiles.push({ email: newEmail, token: newToken, url: newUrl, username, employer, address, lunchEnabled, lunchDuration, mode: auth.mode });
     localStorage.setItem('badgeuse_profiles', JSON.stringify(profiles));
 
     auth.email = newEmail;
@@ -415,10 +477,12 @@ function selectProfile(email) {
         auth.email = found.email;
         auth.token = found.token;
         auth.url = found.url;
+        auth.mode = found.mode || 'independent';
 
         localStorage.setItem('badgeuse_email', found.email);
         localStorage.setItem('badgeuse_token', found.token);
         localStorage.setItem('badgeuse_url', found.url);
+        localStorage.setItem('badgeuse_mode', auth.mode);
 
         checkAuthState();
     }
@@ -434,7 +498,8 @@ function deleteProfile(email) {
             localStorage.removeItem('badgeuse_email');
             localStorage.removeItem('badgeuse_token');
             localStorage.removeItem('badgeuse_url');
-            auth = { email: '', token: '', url: '' };
+            localStorage.removeItem('badgeuse_mode');
+            auth = { email: '', token: '', url: '', mode: 'independent' };
         }
         renderModalProfiles();
         checkAuthState();
@@ -444,7 +509,7 @@ function deleteProfile(email) {
 function resetAllAccounts() {
     if (confirm('Voulez-vous effacer tous les comptes enregistrés et recommencer la configuration ?')) {
         localStorage.clear();
-        auth = { email: '', token: '', url: '' };
+        auth = { email: '', token: '', url: '', mode: 'independent' };
         closeAccountsModal();
         checkAuthState();
     }
@@ -460,80 +525,39 @@ function cancelWizard() {
 }
 
 function updateGeneratedScript() {
-    const t1 = document.getElementById('gen-token').value;
-    const t2 = document.getElementById('gen-token-confirm').value;
-    const warning = document.getElementById('token-match-warning');
-
-    let activeToken = 'VOTRE_MOT_DE_PASSE';
-
-    if (t1 || t2) {
-        if (t1 !== t2) {
-            warning.classList.remove('hidden');
-        } else {
-            warning.classList.add('hidden');
-            activeToken = t1;
-        }
-    }
-
-    const scriptCode = `const TOKEN = '${activeToken}';
-
+    // Independent mode script box helper
+    const scriptCode = `const TOKEN = 'VOTRE_MOT_DE_PASSE';
 function doGet(e) {
   const p = e.parameter || {};
   if (p.token !== TOKEN) return ContentService.createTextOutput(JSON.stringify({ error: 'token' }));
-
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Presences') || SpreadsheetApp.getActiveSpreadsheet().insertSheet('Presences');
-
   if (p.action === 'read') {
     const data = sh.getDataRange().getValues();
-    const rows = data.slice(1).map((r, idx) => ({
-      rowIndex: idx + 2,
-      time: new Date(r[0]).toISOString(),
-      event: r[1],
-      place: r[2]
-    }));
+    const rows = data.slice(1).map((r, idx) => ({ rowIndex: idx + 2, time: new Date(r[0]).toISOString(), event: r[1], place: r[2] }));
     return ContentService.createTextOutput(JSON.stringify(rows)).setMimeType(ContentService.MimeType.JSON);
   }
-
   if (p.action === 'update_event') {
-    const rowIndex = parseInt(p.rowIndex);
-    if (rowIndex > 1) {
-      sh.getRange(rowIndex, 1, 1, 3).setValues([[new Date(p.time), p.event, p.place]]);
-    }
-    return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+    const rIdx = parseInt(p.rowIndex);
+    if (rIdx > 1) sh.getRange(rIdx, 1, 1, 3).setValues([[new Date(p.time), p.event, p.place]]);
+    return ContentService.createTextOutput(JSON.stringify({ ok: true }));
   }
-
   if (p.action === 'delete_event') {
-    const rowIndex = parseInt(p.rowIndex);
-    if (rowIndex > 1) {
-      sh.deleteRow(rowIndex);
-    }
-    return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+    const rIdx = parseInt(p.rowIndex);
+    if (rIdx > 1) sh.deleteRow(rIdx);
+    return ContentService.createTextOutput(JSON.stringify({ ok: true }));
   }
-
   sh.appendRow([new Date(), p.event || 'entree', p.place || 'Bureau']);
-  return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+  return ContentService.createTextOutput(JSON.stringify({ ok: true }));
 }
-
 function doPost(e) { return doGet(e); }`;
-
-    document.getElementById('script-code-box').innerText = scriptCode;
+    const box = document.getElementById('script-code-box');
+    if (box) box.innerText = scriptCode;
 }
 
 function copyScriptCode() {
-    const t1 = document.getElementById('gen-token').value;
-    const t2 = document.getElementById('gen-token-confirm').value;
-
-    if (!t1 || t1 !== t2) {
-        alert('Veuillez d\'abord saisir et confirmer votre mot de passe secret (TOKEN) à l\'étape 2.');
-        document.getElementById('gen-token').focus();
-        return;
-    }
-
     const codeText = document.getElementById('script-code-box').innerText;
     navigator.clipboard.writeText(codeText).then(() => {
-        alert('Code du script copié avec votre mot de passe personnel ! Vous pouvez le coller dans Apps Script.');
-    }).catch(err => {
-        alert('Erreur lors de la copie : ' + err);
+        alert('Code du script copié !');
     });
 }
 
@@ -548,31 +572,13 @@ function handleWizardLogin(event) {
         return;
     }
 
-    let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
-    const existingIndex = profiles.findIndex(p => p.email === email);
-    if (existingIndex >= 0) {
-        profiles[existingIndex] = { ...profiles[existingIndex], email, token, url };
-    } else {
-        profiles.push({ email, token, url, username: email, employer: 'Mon Employeur', address: '', lunchEnabled: false, lunchDuration: 45 });
-    }
-    localStorage.setItem('badgeuse_profiles', JSON.stringify(profiles));
-
-    localStorage.setItem('badgeuse_email', email);
-    localStorage.setItem('badgeuse_token', token);
-    localStorage.setItem('badgeuse_url', url);
-
-    auth.email = email;
-    auth.token = token;
-    auth.url = url;
-
-    document.getElementById('setup-view').classList.add('hidden');
-    checkAuthState();
+    saveAuthAndLogin(email, token, url, 'independent');
 }
 
 function openHelpModal() {
     const workplace = document.getElementById('workplace-select').value || 'Anjou Etude';
-    const entreeUrl = `${auth.url}?token=${encodeURIComponent(auth.token)}&event=entree&place=${encodeURIComponent(workplace)}`;
-    const sortieUrl = `${auth.url}?token=${encodeURIComponent(auth.token)}&event=sortie&place=${encodeURIComponent(workplace)}`;
+    const entreeUrl = `${auth.url}?token=${encodeURIComponent(auth.token)}&event=entree&place=${encodeURIComponent(workplace)}${auth.mode === 'central' ? '&email=' + encodeURIComponent(auth.email) : ''}`;
+    const sortieUrl = `${auth.url}?token=${encodeURIComponent(auth.token)}&event=sortie&place=${encodeURIComponent(workplace)}${auth.mode === 'central' ? '&email=' + encodeURIComponent(auth.email) : ''}`;
 
     document.getElementById('auto-url-entree').value = entreeUrl;
     document.getElementById('auto-url-sortie').value = sortieUrl;
@@ -725,7 +731,10 @@ async function refreshData() {
     if (icon) icon.classList.add('fa-spin');
 
     try {
-        const fetchUrl = `${auth.url}?action=read&token=${encodeURIComponent(auth.token)}`;
+        let fetchUrl = `${auth.url}?action=read&token=${encodeURIComponent(auth.token)}`;
+        if (auth.mode === 'central') {
+            fetchUrl += `&email=${encodeURIComponent(auth.email)}`;
+        }
         const response = await fetch(fetchUrl);
         const data = await response.json();
 
@@ -757,7 +766,10 @@ async function sendEvent(eventType) {
     const now = new Date().toISOString();
 
     try {
-        const targetUrl = `${auth.url}?token=${encodeURIComponent(auth.token)}&event=${eventType}&place=${encodeURIComponent(place)}&time=${encodeURIComponent(now)}`;
+        let targetUrl = `${auth.url}?token=${encodeURIComponent(auth.token)}&event=${eventType}&place=${encodeURIComponent(place)}&time=${encodeURIComponent(now)}`;
+        if (auth.mode === 'central') {
+            targetUrl += `&email=${encodeURIComponent(auth.email)}`;
+        }
         const response = await fetch(targetUrl);
         const result = await response.json();
 
@@ -1049,13 +1061,15 @@ async function saveSessionEdit() {
     try {
         if (s.entryEvent && s.entryEvent.rowIndex && entryTime) {
             const entryISO = new Date(entryTime).toISOString();
-            const url = `${auth.url}?token=${encodeURIComponent(auth.token)}&action=update_event&rowIndex=${s.entryEvent.rowIndex}&time=${encodeURIComponent(entryISO)}&event=entree&place=${encodeURIComponent(place)}`;
+            let url = `${auth.url}?token=${encodeURIComponent(auth.token)}&action=update_event&rowIndex=${s.entryEvent.rowIndex}&time=${encodeURIComponent(entryISO)}&event=entree&place=${encodeURIComponent(place)}`;
+            if (auth.mode === 'central') url += `&email=${encodeURIComponent(auth.email)}`;
             await fetch(url);
         }
 
         if (s.exitEvent && s.exitEvent.rowIndex && exitTime) {
             const exitISO = new Date(exitTime).toISOString();
-            const url = `${auth.url}?token=${encodeURIComponent(auth.token)}&action=update_event&rowIndex=${s.exitEvent.rowIndex}&time=${encodeURIComponent(exitISO)}&event=sortie&place=${encodeURIComponent(place)}`;
+            let url = `${auth.url}?token=${encodeURIComponent(auth.token)}&action=update_event&rowIndex=${s.exitEvent.rowIndex}&time=${encodeURIComponent(exitISO)}&event=sortie&place=${encodeURIComponent(place)}`;
+            if (auth.mode === 'central') url += `&email=${encodeURIComponent(auth.email)}`;
             await fetch(url);
         }
 
@@ -1080,11 +1094,13 @@ async function deleteSessionItem(index) {
 
     try {
         if (s.entryEvent && s.entryEvent.rowIndex) {
-            const url = `${auth.url}?token=${encodeURIComponent(auth.token)}&action=delete_event&rowIndex=${s.entryEvent.rowIndex}`;
+            let url = `${auth.url}?token=${encodeURIComponent(auth.token)}&action=delete_event&rowIndex=${s.entryEvent.rowIndex}`;
+            if (auth.mode === 'central') url += `&email=${encodeURIComponent(auth.email)}`;
             await fetch(url);
         }
         if (s.exitEvent && s.exitEvent.rowIndex) {
-            const url = `${auth.url}?token=${encodeURIComponent(auth.token)}&action=delete_event&rowIndex=${s.exitEvent.rowIndex}`;
+            let url = `${auth.url}?token=${encodeURIComponent(auth.token)}&action=delete_event&rowIndex=${s.exitEvent.rowIndex}`;
+            if (auth.mode === 'central') url += `&email=${encodeURIComponent(auth.email)}`;
             await fetch(url);
         }
 
