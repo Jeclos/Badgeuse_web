@@ -1,4 +1,4 @@
-// Badgeuse Web App with Universal Direct PDF Download & Cloud-Synced Edits
+// Badgeuse Web App with Robust PWA Download Fallback & Cloud-Synced Edits
 
 let auth = {
     email: localStorage.getItem('badgeuse_email') || '',
@@ -77,7 +77,7 @@ async function executeExportAction(actionType) {
     }
 }
 
-// Generate True PDF and trigger direct download / share
+// Generate True PDF with robust Android PWA download fallback
 async function generateAndSavePDF() {
     let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
     const found = profiles.find(p => p.email === auth.email) || {};
@@ -163,6 +163,7 @@ async function generateAndSavePDF() {
             const fileName = `Rapport_Presence_${userName.replace(/\s+/g, '_')}_${startStr.replace(/\//g, '-')}_au_${endStr.replace(/\//g, '-')}.pdf`;
             const pdfFile = new File([pdfBlob], fileName, { type: "application/pdf" });
 
+            // Try Web Share API first (iOS / supported Android browsers)
             if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
                 try {
                     await navigator.share({
@@ -172,12 +173,19 @@ async function generateAndSavePDF() {
                     });
                     return;
                 } catch (err) {
-                    if (err.name !== 'AbortError') console.error('Partage annulé:', err);
+                    if (err.name !== 'AbortError') console.log('Partage non disponible, bascule téléchargement direct.');
                 }
             }
 
-            // Universal direct download fallback for Android & PC
-            doc.save(fileName);
+            // Fallback: Programmatic direct download (works inside Android PWA mode & Firefox)
+            const blobUrl = URL.createObjectURL(pdfBlob);
+            const a = document.createElement('a');
+            a.href = blobUrl;
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
             return;
         }
     } catch (err) {
