@@ -1,4 +1,4 @@
-// Badgeuse Web App with Iframe Printing (No about:blank), jsPDF & Cloud-Synced Edits
+// Badgeuse Web App with Robust PDF Blob Viewer & Cloud-Synced Edits
 
 let auth = {
     email: localStorage.getItem('badgeuse_email') || '',
@@ -77,7 +77,7 @@ async function executeExportAction(actionType) {
     }
 }
 
-// Generate True PDF using jsPDF (Universal Android, iOS & PC compatibility)
+// Generate True PDF and open in viewer / download
 async function generateAndSavePDF() {
     let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
     const found = profiles.find(p => p.email === auth.email) || {};
@@ -160,23 +160,15 @@ async function generateAndSavePDF() {
             doc.rect(110, y + 5, 80, 25);
 
             const pdfBlob = doc.output("blob");
-            const fileName = `Rapport_Presence_${userName.replace(/\s+/g, '_')}_${startStr.replace(/\//g, '-')}_au_${endStr.replace(/\//g, '-')}.pdf`;
-            const pdfFile = new File([pdfBlob], fileName, { type: "application/pdf" });
+            const blobUrl = URL.createObjectURL(pdfBlob);
 
-            if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
-                try {
-                    await navigator.share({
-                        files: [pdfFile],
-                        title: 'Rapport de Présence',
-                        text: `Rapport de temps de présence (${periodSummary})`
-                    });
-                    return;
-                } catch (err) {
-                    if (err.name !== 'AbortError') console.error('Partage annulé:', err);
-                }
+            // Open PDF in new tab/viewer (Android, iOS & PC native viewer with download button)
+            const win = window.open(blobUrl, '_blank');
+            if (!win) {
+                // Fallback direct download if popup blocked
+                const fileName = `Rapport_Presence_${userName.replace(/\s+/g, '_')}_${startStr.replace(/\//g, '-')}_au_${endStr.replace(/\//g, '-')}.pdf`;
+                doc.save(fileName);
             }
-
-            doc.save(fileName);
             return;
         }
     } catch (err) {
@@ -186,7 +178,7 @@ async function generateAndSavePDF() {
     printReportDirectly();
 }
 
-// Pure Print Function using hidden iframe (No about:blank popup blocker issue on Android)
+// Pure Print Function using hidden iframe
 function printReportDirectly() {
     let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
     const found = profiles.find(p => p.email === auth.email) || {};
