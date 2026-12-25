@@ -33,25 +33,21 @@
                 <!-- Mode Selector Tabs -->
                 <div class="flex border-b border-slate-200">
                     <button onclick="switchSetupMode('central')" id="mode-tab-central" class="flex-1 py-3 text-center font-bold text-xs border-b-2 border-indigo-600 text-indigo-600 transition flex items-center justify-center gap-2">
-                        <i class="fa-solid fa-server text-base"></i> Mode Centralisé (Base par défaut)
+                        <i class="fa-solid fa-server text-base"></i> Mode Centralisé (Recommandé)
                     </button>
                     <button onclick="switchSetupMode('independent')" id="mode-tab-independent" class="flex-1 py-3 text-center font-bold text-xs border-b-2 border-transparent text-slate-400 hover:text-slate-600 transition flex items-center justify-center gap-2">
                         <i class="fa-solid fa-user-gear text-base"></i> Mode Indépendant (Google Sheet Perso)
                     </button>
                 </div>
 
-                <!-- CENTRALIZED MODE FORM -->
+                <!-- CENTRALIZED MODE FORM (No need to ask URL if prefilled/hardcoded) -->
                 <div id="setup-panel-central" class="space-y-4">
                     <div class="bg-indigo-50 border border-indigo-100 p-4 rounded-xl space-y-2">
                         <h3 class="font-bold text-indigo-900 text-xs uppercase tracking-wider">Connexion au serveur centralisé</h3>
-                        <p class="text-xs text-indigo-700">Utilisez la base de données partagée. Entrez l'URL du serveur, votre e-mail et votre mot de passe (ou créez un compte en 1 clic).</p>
+                        <p class="text-xs text-indigo-700">Entrez simplement votre e-mail et votre mot de passe pour vous connecter ou créer votre compte en 1 clic.</p>
                     </div>
 
                     <form onsubmit="handleCentralLogin(event)" class="space-y-3 text-xs">
-                        <div>
-                            <label class="block font-semibold text-slate-600 mb-1">URL du Serveur Central (/exec)</label>
-                            <input type="url" id="central-url" required placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-none">
-                        </div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             <div>
                                 <label class="block font-semibold text-slate-600 mb-1">Votre E-mail</label>
@@ -61,6 +57,10 @@
                                 <label class="block font-semibold text-slate-600 mb-1">Mot de passe</label>
                                 <input type="password" id="central-token" required placeholder="Votre mot de passe" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-none">
                             </div>
+                        </div>
+                        <div class="hidden">
+                            <label class="block font-semibold text-slate-600 mb-1">URL du Serveur Central (/exec)</label>
+                            <input type="url" id="central-url" value="https://script.google.com/macros/s/AKfycbw.../exec" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-none">
                         </div>
                         <div class="flex gap-2 pt-2">
                             <button type="submit" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-4 rounded-xl shadow transition text-xs flex items-center justify-center gap-2">
@@ -148,7 +148,7 @@ function doGet(e) { ... }</pre>
                                 <input type="password" id="edit-token" required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-none">
                             </div>
                         </div>
-                        <div>
+                        <div id="edit-url-container">
                             <label class="block font-semibold text-slate-600 mb-1">URL Apps Script (/exec)</label>
                             <input type="url" id="edit-url" required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-none">
                         </div>
@@ -467,7 +467,7 @@ function doGet(e) { ... }</pre>
         </div>
     </div>
 
-    <!-- Application Script with Cache Buster v36 -->
-    <script src="app.js?v=36"></script>
+    <!-- Application Script with Cache Buster v38 -->
+    <script src="app.js?v=38"></script>
 </body>
 </html>
