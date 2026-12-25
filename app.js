@@ -1,4 +1,4 @@
-// Badgeuse Web App with Universal PDF Download & Cloud-Synced Edits
+// Badgeuse Web App with Bulletproof PDF Fallback & Cloud-Synced Edits
 
 let auth = {
     email: localStorage.getItem('badgeuse_email') || '',
@@ -52,7 +52,6 @@ function closeAccountsModal() {
 }
 
 function openExportModal() {
-    // On iOS, we can hide the redundant print button since save/share covers everything
     const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
     const printBtnContainer = document.getElementById('print-button-container');
     if (printBtnContainer) {
@@ -78,11 +77,8 @@ async function executeExportAction(actionType) {
     }
 }
 
-// Generate True PDF using jsPDF (Universal Android, iOS & PC compatibility)
+// Bulletproof PDF Generation with automatic HTML Fallback
 async function generateAndSavePDF() {
-    const { jsPDF } = window.jspdf;
-    const doc = new jsPDF();
-
     let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
     const found = profiles.find(p => p.email === auth.email) || {};
     const userName = found.username || found.email || '-';
@@ -95,93 +91,100 @@ async function generateAndSavePDF() {
     const periodSummary = `Période du ${startStr} au ${endStr}`;
     const totalHours = formatHoursMinutes(filteredSessions.reduce((acc, s) => acc + s.durationMinutes, 0));
 
-    // Title
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(16);
-    doc.text("RAPPORT DE TEMPS DE PRÉSENCE", 105, 20, { align: "center" });
+    try {
+        if (window.jspdf && window.jspdf.jsPDF) {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
 
-    doc.setFontSize(12);
-    doc.setTextColor(79, 70, 229);
-    doc.text(periodSummary, 105, 28, { align: "center" });
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(16);
+            doc.text("RAPPORT DE TEMPS DE PRÉSENCE", 105, 20, { align: "center" });
 
-    // Info Box
-    doc.setFontSize(10);
-    doc.setTextColor(30, 41, 59);
-    doc.setFillColor(248, 250, 252);
-    doc.roundedRect(14, 35, 182, 25, 3, 3, "F");
+            doc.setFontSize(12);
+            doc.setTextColor(79, 70, 229);
+            doc.text(periodSummary, 105, 28, { align: "center" });
 
-    doc.setFont("helvetica", "bold");
-    doc.text("SALARIÉ :", 18, 43);
-    doc.setFont("helvetica", "normal");
-    doc.text(`${userName} (${userEmail})`, 45, 43);
+            doc.setFontSize(10);
+            doc.setTextColor(30, 41, 59);
+            doc.setFillColor(248, 250, 252);
+            doc.roundedRect(14, 35, 182, 25, 3, 3, "F");
 
-    doc.setFont("helvetica", "bold");
-    doc.text("EMPLOYEUR :", 18, 51);
-    doc.setFont("helvetica", "normal");
-    doc.text(`${employerName} - ${employerAddress}`, 45, 51);
+            doc.setFont("helvetica", "bold");
+            doc.text("SALARIÉ :", 18, 43);
+            doc.setFont("helvetica", "normal");
+            doc.text(`${userName} (${userEmail})`, 45, 43);
 
-    doc.setFont("helvetica", "bold");
-    doc.text(`Total heures travaillées : ${totalHours}`, 14, 68);
+            doc.setFont("helvetica", "bold");
+            doc.text("EMPLOYEUR :", 18, 51);
+            doc.setFont("helvetica", "normal");
+            doc.text(`${employerName} - ${employerAddress}`, 45, 51);
 
-    // Table Header
-    let y = 76;
-    doc.setFillColor(241, 245, 249);
-    doc.rect(14, y, 182, 8, "F");
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(9);
-    doc.text("Date", 18, y + 6);
-    doc.text("Lieu", 55, y + 6);
-    doc.text("Arrivée", 105, y + 6);
-    doc.text("Départ", 135, y + 6);
-    doc.text("Durée", 170, y + 6);
+            doc.setFont("helvetica", "bold");
+            doc.text(`Total heures travaillées : ${totalHours}`, 14, 68);
 
-    y += 10;
-    doc.setFont("helvetica", "normal");
+            let y = 76;
+            doc.setFillColor(241, 245, 249);
+            doc.rect(14, y, 182, 8, "F");
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(9);
+            doc.text("Date", 18, y + 6);
+            doc.text("Lieu", 55, y + 6);
+            doc.text("Arrivée", 105, y + 6);
+            doc.text("Départ", 135, y + 6);
+            doc.text("Durée", 170, y + 6);
 
-    filteredSessions.forEach(s => {
-        if (y > 270) {
-            doc.addPage();
-            y = 20;
-        }
-        doc.text(s.date, 18, y);
-        doc.text(s.place, 55, y);
-        doc.text(s.entryTime ? formatTime(s.entryTime) : '-', 105, y);
-        doc.text(s.exitTime ? formatTime(s.exitTime) : '-', 135, y);
-        doc.setFont("helvetica", "bold");
-        doc.text(formatHoursMinutes(s.durationMinutes), 170, y);
-        doc.setFont("helvetica", "normal");
-        y += 8;
-    });
+            y += 10;
+            doc.setFont("helvetica", "normal");
 
-    // Signatures
-    if (y > 240) doc.addPage();
-    y += 20;
-    doc.setFont("helvetica", "bold");
-    doc.text("Signature du Salarié :", 14, y);
-    doc.text("Signature de l'Employeur :", 110, y);
-    doc.rect(14, y + 5, 80, 25);
-    doc.rect(110, y + 5, 80, 25);
-
-    const pdfBlob = doc.output("blob");
-    const fileName = `Rapport_Presence_${userName.replace(/\s+/g, '_')}_${startStr.replace(/\//g, '-')}_au_${endStr.replace(/\//g, '-')}.pdf`;
-    const pdfFile = new File([pdfBlob], fileName, { type: "application/pdf" });
-
-    // Try Web Share API (iOS / supported Android browsers)
-    if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
-        try {
-            await navigator.share({
-                files: [pdfFile],
-                title: 'Rapport de Présence',
-                text: `Rapport de temps de présence (${periodSummary})`
+            filteredSessions.forEach(s => {
+                if (y > 270) {
+                    doc.addPage();
+                    y = 20;
+                }
+                doc.text(s.date, 18, y);
+                doc.text(s.place, 55, y);
+                doc.text(s.entryTime ? formatTime(s.entryTime) : '-', 105, y);
+                doc.text(s.exitTime ? formatTime(s.exitTime) : '-', 135, y);
+                doc.setFont("helvetica", "bold");
+                doc.text(formatHoursMinutes(s.durationMinutes), 170, y);
+                doc.setFont("helvetica", "normal");
+                y += 8;
             });
+
+            if (y > 240) doc.addPage();
+            y += 20;
+            doc.setFont("helvetica", "bold");
+            doc.text("Signature du Salarié :", 14, y);
+            doc.text("Signature de l'Employeur :", 110, y);
+            doc.rect(14, y + 5, 80, 25);
+            doc.rect(110, y + 5, 80, 25);
+
+            const pdfBlob = doc.output("blob");
+            const fileName = `Rapport_Presence_${userName.replace(/\s+/g, '_')}_${startStr.replace(/\//g, '-')}_au_${endStr.replace(/\//g, '-')}.pdf`;
+            const pdfFile = new File([pdfBlob], fileName, { type: "application/pdf" });
+
+            if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+                try {
+                    await navigator.share({
+                        files: [pdfFile],
+                        title: 'Rapport de Présence',
+                        text: `Rapport de temps de présence (${periodSummary})`
+                    });
+                    return;
+                } catch (err) {
+                    if (err.name !== 'AbortError') console.error('Partage annulé:', err);
+                }
+            }
+
+            doc.save(fileName);
             return;
-        } catch (err) {
-            if (err.name !== 'AbortError') console.error('Partage annulé:', err);
         }
+    } catch (err) {
+        console.warn('Erreur jsPDF, bascule vers impression/PDF natif :', err);
     }
 
-    // Universal Fallback for Android & PC: Direct PDF download
-    doc.save(fileName);
+    // Fallback: Open clean printable window where user can save as PDF
+    printReportDirectly();
 }
 
 // Pure Print Function
@@ -849,16 +852,16 @@ function processEvents() {
 
     if (currentEntry) {
         processedSessions.push({
-            index: processedSessions.length,
-            entryEvent: currentEntry,
-            exitEvent: null,
-            date: formatDate(new Date(currentEntry.time)),
-            rawDate: new Date(currentEntry.time),
-            place: currentEntry.place || 'Bureau',
-            entryTime: currentEntry.time,
-            exitTime: null,
-            durationMinutes: 0,
-            status: 'En cours'
+                    index: processedSessions.length,
+                    entryEvent: currentEntry,
+                    exitEvent: null,
+                    date: formatDate(new Date(currentEntry.time)),
+                    rawDate: new Date(currentEntry.time),
+                    place: currentEntry.place || 'Bureau',
+                    entryTime: currentEntry.time,
+                    exitTime: null,
+                    durationMinutes: 0,
+                    status: 'En cours'
         });
     }
 
