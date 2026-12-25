@@ -20,7 +20,7 @@
 
     <!-- Initial Setup Wizard View with Dual Modes -->
     <div id="setup-view" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto hidden">
-        <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden flex flex-col my-8">
+        <div class="bg-white rounded-2xl shadow-xl max-w-2xl w-full overflow-hidden flex flex-col my-8">
             <div class="p-6 bg-indigo-600 text-white text-center">
                 <div class="w-14 h-14 bg-indigo-700 rounded-2xl mx-auto flex items-center justify-center text-2xl shadow-inner mb-3">
                     <i class="fa-solid fa-business-time"></i>
@@ -40,7 +40,7 @@
                     </button>
                 </div>
 
-                <!-- CENTRALIZED MODE FORM (No need to ask URL if prefilled/hardcoded) -->
+                <!-- CENTRALIZED MODE FORM -->
                 <div id="setup-panel-central" class="space-y-4">
                     <div class="bg-indigo-50 border border-indigo-100 p-4 rounded-xl space-y-2">
                         <h3 class="font-bold text-indigo-900 text-xs uppercase tracking-wider">Connexion au serveur centralisé</h3>
@@ -60,7 +60,7 @@
                         </div>
                         <div class="hidden">
                             <label class="block font-semibold text-slate-600 mb-1">URL du Serveur Central (/exec)</label>
-                            <input type="url" id="central-url" value="https://script.google.com/macros/s/AKfycbw.../exec" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-none">
+                            <input type="url" id="central-url" value="https://script.google.com/macros/s/AKfycbwef0rbkfEU_ganM6AczMYUQb16S4Jan-9_xVnbEVYE0aPihyglM_nkRZYzAmCs4CNx/exec" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-none">
                         </div>
                         <div class="flex gap-2 pt-2">
                             <button type="submit" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-4 rounded-xl shadow transition text-xs flex items-center justify-center gap-2">
@@ -467,7 +467,7 @@ function doGet(e) { ... }</pre>
         </div>
     </div>
 
-    <!-- Application Script with Cache Buster v38 -->
-    <script src="app.js?v=38"></script>
+    <!-- Application Script with Cache Buster v39 -->
+    <script src="app.js?v=39"></script>
 </body>
 </html>
