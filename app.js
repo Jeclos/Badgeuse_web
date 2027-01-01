@@ -1,4 +1,4 @@
-// Badgeuse Web App with Cloud-Synced Workplaces, Dual Mode, PDF Download & Advanced Stats
+// Badgeuse Web App with Workplaces Stored in User Profile Sheet, PDF Print & Advanced Stats
 
 let auth = {
     email: localStorage.getItem('badgeuse_email') || '',
@@ -678,7 +678,6 @@ function updateWorkplacesDropdown() {
 
     let placesSet = new Set(['Anjou Etude', 'Bureau Secondaire', 'Télétravail']);
 
-    // Add workplaces from cloudWorkplaces if central mode
     cloudWorkplaces.forEach(p => placesSet.add(p));
 
     rawEvents.forEach(ev => {
@@ -707,12 +706,15 @@ async function addCustomWorkplace() {
         localStorage.setItem(`badgeuse_places_${auth.email}`, JSON.stringify(customPlaces));
     }
 
-    // If central mode, save to central Google Sheet
+    // If central mode, save to Users sheet column in central Google Sheet
     if (auth.mode === 'central' && auth.url && auth.token) {
         try {
-            const url = `${auth.url}?token=${encodeURIComponent(auth.token)}&action=add_workplace&email=${encodeURIComponent(auth.email)}&place=${encodeURIComponent(placeName)}`;
+            if (!cloudWorkplaces.includes(placeName)) {
+                cloudWorkplaces.push(placeName);
+            }
+            const allPlacesStr = cloudWorkplaces.join(',');
+            const url = `${auth.url}?token=${encodeURIComponent(auth.token)}&action=save_workplaces&email=${encodeURIComponent(auth.email)}&workplaces=${encodeURIComponent(allPlacesStr)}`;
             await fetch(url);
-            cloudWorkplaces.push(placeName);
         } catch (err) {
             console.error('Erreur enregistrement lieu central :', err);
         }
