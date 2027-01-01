@@ -1,9 +1,11 @@
-// Badgeuse Web App with Workplaces Stored in User Profile Sheet, PDF Print & Advanced Stats
+// Badgeuse Web App with Robust Central User Deletion & Workplaces Sync
+
+const MASTER_CENTRAL_URL = "https://script.google.com/macros/s/AKfycbwdWgTNxuZ0mkl5zWT-GtHkd9ELqzY5zTfGuZVhQ2i-mjULi6DlghLn0UIphK3_Bt9j/exec";
 
 let auth = {
     email: localStorage.getItem('badgeuse_email') || '',
     token: localStorage.getItem('badgeuse_token') || '',
-    url: localStorage.getItem('badgeuse_url') || '',
+    url: localStorage.getItem('badgeuse_mode') === 'central' ? MASTER_CENTRAL_URL : (localStorage.getItem('badgeuse_url') || ''),
     mode: localStorage.getItem('badgeuse_mode') || 'independent'
 };
 
@@ -17,6 +19,9 @@ let weeklyChartInstance = null;
 let editingEmail = null;
 
 document.addEventListener('DOMContentLoaded', () => {
+    if (auth.mode === 'central') {
+        auth.url = MASTER_CENTRAL_URL;
+    }
     checkAuthState();
     updateGeneratedScript();
 });
@@ -63,11 +68,11 @@ function switchSetupMode(mode) {
 
 async function handleCentralLogin(event) {
     event.preventDefault();
-    const url = document.getElementById('central-url').value.trim();
     const email = document.getElementById('central-email').value.trim();
     const token = document.getElementById('central-token').value.trim();
+    const url = MASTER_CENTRAL_URL;
 
-    if (!url || !email || !token) {
+    if (!email || !token) {
         alert('Veuillez remplir tous les champs.');
         return;
     }
@@ -88,11 +93,11 @@ async function handleCentralLogin(event) {
 }
 
 async function handleCentralRegister() {
-    const url = document.getElementById('central-url').value.trim();
     const email = document.getElementById('central-email').value.trim();
     const token = document.getElementById('central-token').value.trim();
+    const url = MASTER_CENTRAL_URL;
 
-    if (!url || !email || !token) {
+    if (!email || !token) {
         alert('Veuillez remplir votre e-mail et choisir un mot de passe.');
         return;
     }
@@ -116,17 +121,17 @@ async function handleCentralRegister() {
 function saveAuthAndLogin(email, token, url, mode) {
     auth.email = email;
     auth.token = token;
-    auth.url = url;
+    auth.url = mode === 'central' ? MASTER_CENTRAL_URL : url;
     auth.mode = mode;
 
     localStorage.setItem('badgeuse_email', email);
     localStorage.setItem('badgeuse_token', token);
-    localStorage.setItem('badgeuse_url', url);
+    localStorage.setItem('badgeuse_url', auth.url);
     localStorage.setItem('badgeuse_mode', mode);
 
     let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
     if (!profiles.some(p => p.email === email)) {
-        profiles.push({ email, token, url, mode, username: email, employer: 'Mon Employeur', address: '', lunchEnabled: false, lunchDuration: 45 });
+        profiles.push({ email, token, url: auth.url, mode, username: email, employer: 'Mon Employeur', address: '', lunchEnabled: false, lunchDuration: 45 });
         localStorage.setItem('badgeuse_profiles', JSON.stringify(profiles));
     }
 
@@ -488,8 +493,21 @@ function selectProfile(email) {
     }
 }
 
-function deleteProfile(email) {
+async function deleteProfile(email) {
     if (confirm(`Voulez-vous supprimer le compte ${email} ?`)) {
+        if (auth.mode === 'central') {
+            try {
+                let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
+                const target = profiles.find(p => p.email === email);
+                const tokenToDelete = target ? target.token : auth.token;
+
+                let delUrl = `${MASTER_CENTRAL_URL}?action=delete_user&email=${encodeURIComponent(email)}&token=${encodeURIComponent(tokenToDelete)}`;
+                await fetch(delUrl);
+            } catch (err) {
+                console.error('Erreur suppression utilisateur central :', err);
+            }
+        }
+
         let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
         profiles = profiles.filter(p => p.email !== email);
         localStorage.setItem('badgeuse_profiles', JSON.stringify(profiles));
@@ -576,9 +594,9 @@ function handleWizardLogin(event) {
 
 async function handleCentralLogin(event) {
     event.preventDefault();
-    const url = document.getElementById('central-url').value.trim();
     const email = document.getElementById('central-email').value.trim();
     const token = document.getElementById('central-token').value.trim();
+    const url = MASTER_CENTRAL_URL;
 
     if (!email || !token) {
         alert('Veuillez renseigner votre e-mail et votre mot de passe.');
@@ -601,9 +619,9 @@ async function handleCentralLogin(event) {
 }
 
 async function handleCentralRegister() {
-    const url = document.getElementById('central-url').value.trim();
     const email = document.getElementById('central-email').value.trim();
     const token = document.getElementById('central-token').value.trim();
+    const url = MASTER_CENTRAL_URL;
 
     if (!email || !token) {
         alert('Veuillez renseigner votre e-mail et choisir un mot de passe.');
@@ -699,14 +717,12 @@ async function addCustomWorkplace() {
 
     const placeName = newPlace.trim();
 
-    // Save locally
     let customPlaces = JSON.parse(localStorage.getItem(`badgeuse_places_${auth.email}`)) || [];
     if (!customPlaces.includes(placeName)) {
         customPlaces.push(placeName);
         localStorage.setItem(`badgeuse_places_${auth.email}`, JSON.stringify(customPlaces));
     }
 
-    // If central mode, save to Users sheet column in central Google Sheet
     if (auth.mode === 'central' && auth.url && auth.token) {
         try {
             if (!cloudWorkplaces.includes(placeName)) {
