@@ -1,4 +1,4 @@
-// Badgeuse Web App with Cloud-Synced Workplaces in Google Sheets, PDF Print & Advanced Stats
+// Badgeuse Web App with Cloud-Synced Workplaces, Dual Mode, PDF Download & Advanced Stats
 
 let auth = {
     email: localStorage.getItem('badgeuse_email') || '',
@@ -574,7 +574,6 @@ function handleWizardLogin(event) {
     saveAuthAndLogin(email, token, url, 'independent');
 }
 
-// Centralized Login & Register handlers
 async function handleCentralLogin(event) {
     event.preventDefault();
     const url = document.getElementById('central-url').value.trim();
@@ -678,6 +677,10 @@ function updateWorkplacesDropdown() {
     if (!select) return;
 
     let placesSet = new Set(['Anjou Etude', 'Bureau Secondaire', 'Télétravail']);
+
+    // Add workplaces from cloudWorkplaces if central mode
+    cloudWorkplaces.forEach(p => placesSet.add(p));
+
     rawEvents.forEach(ev => {
         if (ev.place) placesSet.add(ev.place.trim());
     });
@@ -691,15 +694,28 @@ function updateWorkplacesDropdown() {
     `).join('');
 }
 
-function addCustomWorkplace() {
+async function addCustomWorkplace() {
     const newPlace = prompt('Entrez le nom du nouveau lieu de travail :', '');
     if (!newPlace || !newPlace.trim()) return;
 
     const placeName = newPlace.trim();
+
+    // Save locally
     let customPlaces = JSON.parse(localStorage.getItem(`badgeuse_places_${auth.email}`)) || [];
     if (!customPlaces.includes(placeName)) {
         customPlaces.push(placeName);
         localStorage.setItem(`badgeuse_places_${auth.email}`, JSON.stringify(customPlaces));
+    }
+
+    // If central mode, save to central Google Sheet
+    if (auth.mode === 'central' && auth.url && auth.token) {
+        try {
+            const url = `${auth.url}?token=${encodeURIComponent(auth.token)}&action=add_workplace&email=${encodeURIComponent(auth.email)}&place=${encodeURIComponent(placeName)}`;
+            await fetch(url);
+            cloudWorkplaces.push(placeName);
+        } catch (err) {
+            console.error('Erreur enregistrement lieu central :', err);
+        }
     }
 
     updateWorkplacesDropdown();
@@ -794,12 +810,23 @@ async function refreshData() {
             throw new Error(data.error);
         }
 
-        rawEvents = (data || []).map(r => ({
-            rowIndex: r.rowIndex,
-            time: r.time,
-            event: r.event,
-            place: r.place
-        })).sort((a, b) => new Date(a.time) - new Date(b.time));
+        if (Array.isArray(data)) {
+            rawEvents = data.map(r => ({
+                rowIndex: r.rowIndex,
+                time: r.time,
+                event: r.event,
+                place: r.place
+            })).sort((a, b) => new Date(a.time) - new Date(b.time));
+            cloudWorkplaces = [];
+        } else {
+            rawEvents = (data.events || []).map(r => ({
+                rowIndex: r.rowIndex,
+                time: r.time,
+                event: r.event,
+                place: r.place
+            })).sort((a, b) => new Date(a.time) - new Date(b.time));
+            cloudWorkplaces = data.workplaces || [];
+        }
 
         updateWorkplacesDropdown();
         processEvents();
