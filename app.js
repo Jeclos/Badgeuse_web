@@ -1,15 +1,16 @@
-// Badgeuse Web App with Dual Mode (Centralized vs Independent), PDF Download & Cloud-Synced Edits
+// Badgeuse Web App with Cloud-Synced Workplaces in Google Sheets, PDF Print & Advanced Stats
 
 let auth = {
     email: localStorage.getItem('badgeuse_email') || '',
     token: localStorage.getItem('badgeuse_token') || '',
     url: localStorage.getItem('badgeuse_url') || '',
-    mode: localStorage.getItem('badgeuse_mode') || 'independent' // 'central' or 'independent'
+    mode: localStorage.getItem('badgeuse_mode') || 'independent'
 };
 
 let rawEvents = [];
 let processedSessions = [];
 let filteredSessions = [];
+let cloudWorkplaces = [];
 let currentPeriodStart = null;
 let currentPeriodEnd = null;
 let weeklyChartInstance = null;
@@ -82,7 +83,7 @@ async function handleCentralLogin(event) {
 
         saveAuthAndLogin(email, token, url, 'central');
     } catch (err) {
-        alert('Erreur de connexion : ' + err.message + '\nVérifiez l\'URL du serveur central et vos identifiants.');
+        alert('Erreur de connexion : ' + err.message);
     }
 }
 
@@ -92,7 +93,7 @@ async function handleCentralRegister() {
     const token = document.getElementById('central-token').value.trim();
 
     if (!url || !email || !token) {
-        alert('Veuillez remplir l\'URL du serveur, votre e-mail et choisir un mot de passe.');
+        alert('Veuillez remplir votre e-mail et choisir un mot de passe.');
         return;
     }
 
@@ -287,7 +288,6 @@ async function generateAndSavePDF() {
 }
 
 function printReportDirectly() {
-    // Hidden iframe print
     let profiles = JSON.parse(localStorage.getItem('badgeuse_profiles')) || [];
     const found = profiles.find(p => p.email === auth.email) || {};
     const userName = found.username || found.email || '-';
@@ -525,7 +525,6 @@ function cancelWizard() {
 }
 
 function updateGeneratedScript() {
-    // Independent mode script box helper
     const scriptCode = `const TOKEN = 'VOTRE_MOT_DE_PASSE';
 function doGet(e) {
   const p = e.parameter || {};
@@ -573,6 +572,59 @@ function handleWizardLogin(event) {
     }
 
     saveAuthAndLogin(email, token, url, 'independent');
+}
+
+// Centralized Login & Register handlers
+async function handleCentralLogin(event) {
+    event.preventDefault();
+    const url = document.getElementById('central-url').value.trim();
+    const email = document.getElementById('central-email').value.trim();
+    const token = document.getElementById('central-token').value.trim();
+
+    if (!email || !token) {
+        alert('Veuillez renseigner votre e-mail et votre mot de passe.');
+        return;
+    }
+
+    try {
+        const checkUrl = `${url}?action=login&email=${encodeURIComponent(email)}&token=${encodeURIComponent(token)}`;
+        const response = await fetch(checkUrl);
+        const result = await response.json();
+
+        if (result.error) {
+            throw new Error(result.error);
+        }
+
+        saveAuthAndLogin(email, token, url, 'central');
+    } catch (err) {
+        alert('Erreur de connexion : ' + err.message);
+    }
+}
+
+async function handleCentralRegister() {
+    const url = document.getElementById('central-url').value.trim();
+    const email = document.getElementById('central-email').value.trim();
+    const token = document.getElementById('central-token').value.trim();
+
+    if (!email || !token) {
+        alert('Veuillez renseigner votre e-mail et choisir un mot de passe.');
+        return;
+    }
+
+    try {
+        const regUrl = `${url}?action=register&email=${encodeURIComponent(email)}&token=${encodeURIComponent(token)}`;
+        const response = await fetch(regUrl);
+        const result = await response.json();
+
+        if (result.error) {
+            throw new Error(result.error);
+        }
+
+        alert('Compte créé avec succès ! Connexion en cours...');
+        saveAuthAndLogin(email, token, url, 'central');
+    } catch (err) {
+        alert('Erreur lors de la création du compte : ' + err.message);
+    }
 }
 
 function openHelpModal() {
