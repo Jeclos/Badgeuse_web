@@ -20,9 +20,11 @@
 
     <!-- Initial Setup Wizard View with Dual Modes -->
     <div id="setup-view" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto hidden">
-        <div class="bg-white rounded-2xl shadow-xl max-w-2xl w-full overflow-hidden flex flex-col my-8">
-            <div class="p-6 bg-indigo-600 text-white text-center relative">
-                <button onclick="cancelWizard()" class="absolute top-4 right-4 text-white/80 hover:text-white text-xl font-bold p-2" title="Fermer"><i class="fa-solid fa-xmark"></i></button>
+        <div class="bg-white rounded-2xl shadow-xl max-w-2xl w-full overflow-hidden flex flex-col my-8 relative">
+            <!-- Close Button (X) -->
+            <button onclick="cancelWizard()" class="absolute top-4 right-4 z-10 text-white/80 hover:text-white text-xl font-bold bg-indigo-700/50 hover:bg-indigo-700 w-9 h-9 rounded-full flex items-center justify-center transition" title="Fermer"><i class="fa-solid fa-xmark"></i></button>
+
+            <div class="p-6 bg-indigo-600 text-white text-center">
                 <div class="w-14 h-14 bg-indigo-700 rounded-2xl mx-auto flex items-center justify-center text-2xl shadow-inner mb-3">
                     <i class="fa-solid fa-business-time"></i>
                 </div>
@@ -268,6 +270,84 @@ function doGet(e) { ... }</pre>
         </div>
     </div>
 
+    <!-- Help & Auto URLs Modal -->
+    <div id="help-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden no-print">
+        <div class="bg-white rounded-2xl shadow-xl max-w-2xl w-full overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="p-5 bg-indigo-600 text-white flex justify-between items-center">
+                <h3 class="font-bold text-lg flex items-center gap-2"><i class="fa-solid fa-book"></i> Guide d'automatisation mobile</h3>
+                <button onclick="closeHelpModal()" class="text-indigo-200 hover:text-white text-lg font-bold"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+
+            <div class="p-6 overflow-y-auto space-y-6 text-sm text-slate-700">
+                <div class="flex border-b border-slate-200">
+                    <button onclick="switchTab('ios')" id="tab-ios" class="flex-1 py-3 text-center font-bold text-sm border-b-2 border-indigo-600 text-indigo-600 transition flex items-center justify-center gap-2">
+                        <i class="fa-brands fa-apple text-base"></i> iPhone (iOS)
+                    </button>
+                    <button onclick="switchTab('android')" id="tab-android" class="flex-1 py-3 text-center font-bold text-sm border-b-2 border-transparent text-slate-400 hover:text-slate-600 transition flex items-center justify-center gap-2">
+                        <i class="fa-brands fa-android text-base"></i> Android
+                    </button>
+                </div>
+
+                <div class="space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                    <h4 class="font-bold text-slate-800 text-xs uppercase tracking-wider"><i class="fa-solid fa-link"></i> Vos URLs personnelles pré-remplies</h4>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">URL Arrivée (Entrée)</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="auto-url-entree" readonly class="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg font-mono">
+                            <button onclick="copyAutoUrl('entree')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-3 py-2 rounded-lg font-medium transition whitespace-nowrap">
+                                <i class="fa-solid fa-copy"></i> Copier
+                            </button>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">URL Départ (Sortie)</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="auto-url-sortie" readonly class="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg font-mono">
+                            <button onclick="copyAutoUrl('sortie')" class="bg-rose-600 hover:bg-rose-700 text-white text-xs px-3 py-2 rounded-lg font-medium transition whitespace-nowrap">
+                                <i class="fa-solid fa-copy"></i> Copier
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="panel-ios" class="space-y-3 text-xs leading-relaxed">
+                    <h4 class="font-bold text-indigo-900 text-sm flex items-center gap-2">
+                        <i class="fa-solid fa-mobile-screen-button text-indigo-600"></i> Guide complet configuration iPhone (Raccourcis)
+                    </h4>
+                    <ol class="list-decimal list-inside space-y-2 text-slate-600">
+                        <li>Ouvrez l'application native <strong>Raccourcis</strong> sur votre iPhone.</li>
+                        <li>Allez dans l'onglet <strong>Automatisation</strong> en bas de l'écran, puis touchez le <strong>+</strong> en haut à droite.</li>
+                        <li>Choisissez <strong>Lieu</strong>. Sélectionnez votre position de travail et définissez un rayon d'environ <strong>100 mètres</strong>.</li>
+                        <li>Cochez <strong>Quand j'arrive</strong>, puis sélectionnez <strong>Exécuter immédiatement</strong> et décochez <em>Notifier lors de l'exécution</em>. Touchez <em>Suivant</em>.</li>
+                        <li>Touchez <strong>Nouvelle automatisation vide</strong>.</li>
+                        <li>Appuyez sur <strong>Ajouter une action</strong>, recherchez et sélectionnez <strong>Obtenir le contenu de l'URL</strong>.</li>
+                        <li>Dans le champ URL, <strong>collez l'URL Arrivée</strong> copiée ci-dessus.</li>
+                        <li>Touchez <strong>Terminé</strong>.</li>
+                        <li>*Répétez l'opération* pour le départ avec <strong>Quand je pars</strong> et l'<strong>URL Départ</strong>.</li>
+                    </ol>
+                </div>
+
+                <div id="panel-android" class="space-y-3 text-xs leading-relaxed hidden">
+                    <h4 class="font-bold text-indigo-900 text-sm flex items-center gap-2">
+                        <i class="fa-solid fa-robot text-emerald-600"></i> Guide complet configuration Android (MacroDroid)
+                    </h4>
+                    <ol class="list-decimal list-inside space-y-2 text-slate-600">
+                        <li>Téléchargez l'application gratuite <strong>MacroDroid</strong> sur le Play Store.</li>
+                        <li>Ouvrez l'app, allez dans l'onglet <strong>Macros</strong> et touchez <strong>+</strong> pour ajouter une macro.</li>
+                        <li><strong>Déclencheur :</strong> Appuyez sur <em>Lieu</em> &gt; <strong>Zone de géolocalisation</strong> &gt; Sélectionnez l'emplacement de travail et choisissez <strong>Entrée de zone</strong>.</li>
+                        <li><strong>Actions :</strong> Appuyez sur <em>Connectivité</em> &gt; <strong>Requête HTTP (HTTP Get)</strong> &gt; Collez l'<strong>URL Arrivée</strong>.</li>
+                        <li>Donnez un nom à votre macro (ex: <em>Arrivée Bureau</em>) et sauvegardez.</li>
+                        <li>*Répétez l'opération* pour créer une seconde macro avec <strong>Sortie de zone</strong> et l'<strong>URL Départ</strong>.</li>
+                    </ol>
+                </div>
+            </div>
+
+            <div class="p-4 bg-slate-50 border-t border-slate-200 flex justify-end">
+                <button onclick="closeHelpModal()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-lg transition text-sm shadow-sm">Fermer</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Main App Dashboard -->
     <div id="app-dashboard" class="flex flex-col min-h-screen hidden">
         <!-- Header -->
@@ -450,25 +530,7 @@ function doGet(e) { ... }</pre>
         </footer>
     </div>
 
-    <!-- Help & Auto URLs Modal -->
-    <div id="help-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden no-print">
-        <div class="bg-white rounded-2xl shadow-xl max-w-2xl w-full overflow-hidden flex flex-col max-h-[90vh]">
-            <div class="p-5 bg-indigo-600 text-white flex justify-between items-center">
-                <h3 class="font-bold text-lg flex items-center gap-2"><i class="fa-solid fa-book"></i> Guide d'automatisation mobile</h3>
-                <button onclick="closeHelpModal()" class="text-indigo-200 hover:text-white text-lg font-bold"><i class="fa-solid fa-xmark"></i></button>
-            </div>
-
-            <div class="p-6 overflow-y-auto space-y-6 text-sm text-slate-700">
-                <!-- Guide content -->
-            </div>
-
-            <div class="p-4 bg-slate-50 border-t border-slate-200 flex justify-end">
-                <button onclick="closeHelpModal()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-lg transition text-sm shadow-sm">Fermer</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Application Script with Cache Buster v40 -->
-    <script src="app.js?v=40"></script>
+    <!-- Application Script with Cache Buster v41 -->
+    <script src="app.js?v=41"></script>
 </body>
 </html>
